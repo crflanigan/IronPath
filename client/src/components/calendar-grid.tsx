@@ -44,9 +44,6 @@ export function CalendarGrid({
     const daysInMonth = lastDay.getDate();
     const startingDayOfWeek = firstDay.getDay();
 
-    const prevMonth = new Date(year, month - 1, 0);
-    const prevMonthDays = prevMonth.getDate();
-
     const days: {
       day: number;
       date: string;
@@ -54,11 +51,21 @@ export function CalendarGrid({
       isToday: boolean;
     }[] = [];
 
-    for (let i = startingDayOfWeek - 1; i >= 0; i--) {
-      const day = prevMonthDays - i;
+    /*
+     * The last days of the previous month, before the 1st.
+     *
+     * Each is the real date N days before the 1st, so its number cannot be
+     * wrong. They used to be counted back from the length of a month worked
+     * out as `new Date(year, month - 1, 0)`: day 0 of last month, which is
+     * the last day of the month before *that*. So December 2026 opened on
+     * "30, 31" (October's length) instead of "29, 30", and 26 of the 36
+     * months in 2025-27 drew the wrong numbers there.
+     */
+    for (let back = startingDayOfWeek; back > 0; back--) {
+      const date = new Date(year, month, 1 - back);
       days.push({
-        day,
-        date: formatLocalDate(new Date(year, month - 1, day)),
+        day: date.getDate(),
+        date: formatLocalDate(date),
         isCurrentMonth: false,
         isToday: false,
       });

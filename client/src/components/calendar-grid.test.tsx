@@ -79,6 +79,34 @@ describe('the day grid', () => {
     }
   });
 
+  /**
+   * Every cell, the grey ones included, is the real date for its column.
+   *
+   * The days before the 1st were counted back from the wrong month's length,
+   * so December 2026 opened on Sunday 30, Monday 31: November with 31 days,
+   * and the 30th a day early. It was wrong in 26 of the 36 months of 2025-27,
+   * and only in the grey cells, which no other test read.
+   */
+  it('numbers every cell with the real date for its place in the week, 2024 to 2030', () => {
+    for (let year = 2024; year <= 2030; year++) {
+      for (let month = 0; month < 12; month++) {
+        const { container, unmount } = render(
+          <CalendarGrid {...props} currentDate={new Date(year, month, 1)} />,
+        );
+        const cells = Array.from(container.querySelector('.grid-cols-7')!.children)
+          .slice(7)
+          .map(cell => Number(cell.textContent!.trim()));
+
+        // The grid starts on a Sunday, so cell 0 is the Sunday on or before the 1st.
+        const firstShown = 1 - new Date(year, month, 1).getDay();
+        const expected = cells.map((_, i) => new Date(year, month, firstShown + i).getDate());
+        expect(cells, `${year}-${String(month + 1).padStart(2, '0')}`).toEqual(expected);
+
+        unmount();
+      }
+    }
+  });
+
   it('is not rebuilt on an unrelated re-render', () => {
     const { rerender } = render(<CalendarGrid {...props} />);
     const afterFirst = formatCalls.n;
