@@ -3,11 +3,15 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import confetti from 'canvas-confetti';
 import { Check, Flame, Layers, Timer, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { NewBest } from '@/lib/workout-summary';
+import type { NewBest, SessionBestSet } from '@/lib/workout-summary';
 import { formatBestDate } from '@/lib/personal-best';
 
 /** "1 lb", "60 lbs". */
 const lbs = (n: number) => `${n} ${n === 1 ? 'lb' : 'lbs'}`;
+
+/** "125 lbs × 10", or "20 reps" for a bodyweight move logged at 0. */
+const setText = ({ weight, reps }: { weight: number; reps: number }) =>
+  weight === 0 ? `${reps} ${reps === 1 ? 'rep' : 'reps'}` : `${lbs(weight)} × ${reps}`;
 
 /**
  * The end of a workout.
@@ -29,7 +33,8 @@ const lbs = (n: number) => `${n} ${n === 1 ? 'lb' : 'lbs'}`;
  * The total itself ("Weight moved: 23,140 lbs") went for the same reason.
  * Weight x reps summed across unrelated machines is a big number that only
  * grows with how much you did, and there is nothing to do with it: no one
- * plans their next session around it.
+ * plans their next session around it. In its place is the question it stood
+ * in for, asked per exercise: your best set today, and last time's.
  */
 
 export interface WorkoutFinishData {
@@ -40,6 +45,8 @@ export interface WorkoutFinishData {
   sets: number;
   streak: number;
   bests: NewBest[];
+  /** Best set on each exercise, with last time's. */
+  bestSets: SessionBestSet[];
   /** Chosen when the workout is completed, so it is stable while on screen. */
   headline: readonly [string, string];
 }
@@ -175,7 +182,7 @@ export function WorkoutFinish({
           className="app-backdrop fixed inset-0 z-50 overflow-y-auto bg-gray-50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-300 dark:bg-gray-900"
         >
           {data && (
-            <div className="mx-auto flex min-h-full max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))]">
+            <div className="mx-auto flex min-h-full max-w-md flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))]">
               <div className="flex flex-col items-center text-center">
                 <span className="relative flex h-20 w-20 items-center justify-center">
                   <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-primary/20 [animation-duration:1.8s] [animation-iteration-count:2]" />
@@ -261,7 +268,37 @@ export function WorkoutFinish({
                 </div>
               )}
 
-              <div className="mt-auto pt-8">
+              {data.bestSets.length > 0 && (
+                /*
+                 * A log, not a scoreboard. Last time sits beside today in
+                 * plain grey, with no arrows and no "+5": a number that went
+                 * down is a deload or a bad day, and the gold section above
+                 * already marks anything that beat a record.
+                 */
+                <section className="mt-5 animate-rise-in [animation-delay:200ms]" data-testid="finish-best-sets">
+                  <h3 className="eyebrow mb-2 px-1">Best set on each exercise</h3>
+                  <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200/80 bg-card shadow-card dark:divide-white/[0.06] dark:border-white/[0.06]">
+                    {data.bestSets.map(row => (
+                      <li key={row.machine} className="flex items-center gap-3 px-3.5 py-2.5" data-testid="finish-best-set">
+                        <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-gray-900 dark:text-white">
+                          {row.machine}
+                        </span>
+                        <span className="nums shrink-0 text-right">
+                          <span className="block text-sm font-semibold text-gray-900 dark:text-white">
+                            {setText(row)}
+                          </span>
+                          <span className="block text-xs text-gray-500 dark:text-gray-400">
+                            {row.previous ? `last time ${setText(row.previous)}` : 'first time'}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Pinned, so a long list never puts Done out of reach. */}
+              <div className="sticky bottom-0 -mx-5 mt-auto bg-gradient-to-t from-gray-50 from-60% to-transparent px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 dark:from-gray-900">
                 <Button size="lg" className="w-full" onClick={onDone}>
                   Done
                 </Button>

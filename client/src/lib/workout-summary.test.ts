@@ -5,6 +5,7 @@ import {
   newPersonalBests,
   formatElapsed,
   recordSetIndex,
+  sessionBestSets,
   workoutBegun,
 } from './workout-summary';
 
@@ -28,6 +29,58 @@ describe('the sets counted in a session', () => {
       exercise('Fly', [[50, 12, true]]),
     ]);
     expect(completedSetCount(w)).toBe(3);
+  });
+});
+
+describe('the best set on each exercise, beside last time', () => {
+  const today = (exercises: Exercise[]) => workout(9, '2026-03-10', 'Arms', exercises, false);
+
+  it('is the heaviest completed set, and a heavier unticked one does not count', () => {
+    const rows = sessionBestSets(
+      today([exercise('Press', [[100, 10, true], [110, 6, true], [150, 5, false]])]),
+      [],
+    );
+    expect(rows).toEqual([{ machine: 'Press', weight: 110, reps: 6, previous: undefined }]);
+  });
+
+  it('takes last time from the latest earlier session of that exercise, whatever the workout', () => {
+    const history = [
+      workout(1, '2026-03-01', 'Chest', [exercise('Press', [[90, 10, true]])]),
+      workout(2, '2026-03-05', 'Push', [exercise('Press', [[95, 8, true], [95, 10, true]])]),
+      // Opened but never ticked: not a session.
+      workout(3, '2026-03-07', 'Chest', [exercise('Press', [[200, 10, false]])]),
+    ];
+    const [row] = sessionBestSets(today([exercise('Press', [[100, 10, true]])]), history);
+    expect(row.previous).toEqual({ date: '2026-03-05', weight: 95, reps: 10 });
+  });
+
+  it('never compares a session with itself or with a later one', () => {
+    const current = today([exercise('Press', [[100, 10, true]])]);
+    const history = [
+      { ...current, completed: true },
+      workout(4, '2026-03-12', 'Chest', [exercise('Press', [[120, 10, true]])]),
+    ];
+    expect(sessionBestSets(current, history)[0].previous).toBeUndefined();
+  });
+
+  it('keeps workout order, lists each exercise once, and leaves out what was not ticked', () => {
+    const rows = sessionBestSets(
+      today([
+        exercise('Row', [[80, 10, true]]),
+        exercise('Curl', [[30, 10, false]]),
+        exercise('Press', [[100, 10, true]]),
+        exercise('Row', [[85, 10, true]]),
+      ]),
+      [],
+    );
+    expect(rows.map(r => [r.machine, r.weight])).toEqual([['Row', 85], ['Press', 100]]);
+  });
+
+  it('forgets sessions a reset hid, as the progress chart does', () => {
+    const history = [workout(1, '2026-03-01', 'Chest', [exercise('Press', [[1, 4, true]])])];
+    const resets = [{ machine: 'Press', resetOn: '2026-03-02' }];
+    const [row] = sessionBestSets(today([exercise('Press', [[100, 10, true]])]), history, resets);
+    expect(row.previous).toBeUndefined();
   });
 });
 

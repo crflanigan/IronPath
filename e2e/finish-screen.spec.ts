@@ -117,6 +117,12 @@ test('finishing shows what the session amounted to, and waits for you', async ({
   await expect(bests).toContainText(/was 100 lbs × 10 · \d{1,2} \w{3} \d{4}|was 100 lbs × 10 · \w{3} \d{1,2}, \d{4}/);
   await expect(bests).not.toContainText('Pec Fly');
 
+  // Each exercise's best set today, beside last week's.
+  await expect(finish.getByTestId('finish-best-set')).toHaveText([
+    /Seated Chest Press\s*105 lbs × 10\s*last time 100 lbs × 10/,
+    /Pec Fly\s*50 lbs × 10\s*last time 50 lbs × 10/,
+  ]);
+
   // Still here: nothing dismisses it but you.
   await page.waitForTimeout(2500);
   await expect(finish).toBeVisible();
@@ -136,4 +142,43 @@ test('a session with no records shows no trophy section', async ({ page }) => {
   const finish = page.getByTestId('workout-finish');
   await expect(finish.getByTestId('finish-sets')).toHaveText('4');
   await expect(finish.getByTestId('finish-bests')).toHaveCount(0);
+});
+
+test('a long workout lists every exercise, and Done stays in reach', async ({ page }) => {
+  const machines = [
+    'Seated Leg Press', '45 Degree Leg Press', 'Body Squat', 'Seated Leg Curl', 'Seated Leg Extension',
+    'Adductor', 'Abductor', 'Glute Machine', 'Seated Calf Raise', 'Standing Calf Raise (1-DB)',
+  ];
+  await page.goto('/');
+  await page.evaluate(
+    ({ workouts }) => {
+      localStorage.setItem('ironpath_workouts', JSON.stringify(workouts));
+      localStorage.setItem('ironpath_current_id', '3');
+    },
+    {
+      workouts: [
+        // Only the first exercise has been done before.
+        { id: 1, date: day(7), type: 'Legs', exercises: [exercise(machines[0], 140, true)], abs: [], completed: true, duration: 40 },
+        {
+          id: 2, date: day(0), type: 'Legs', abs: [], completed: false, duration: null,
+          exercises: machines.map((m, i) => exercise(m, m === 'Body Squat' ? 0 : 100 + i * 5, false)),
+        },
+      ],
+    },
+  );
+  await page.goto('/workout/2');
+  for (let i = 0; i < machines.length * 2; i++) await tick(page);
+  await page.getByRole('button', { name: 'Complete Workout' }).click();
+
+  const finish = page.getByTestId('workout-finish');
+  const rows = finish.getByTestId('finish-best-set');
+  await expect(rows).toHaveCount(10);
+  await expect(rows.nth(0)).toHaveText(/Seated Leg Press\s*100 lbs × 10\s*last time 140 lbs × 10/);
+  await expect(rows.nth(1)).toHaveText(/45 Degree Leg Press\s*105 lbs × 10\s*first time/);
+  // A bodyweight move logged at 0 reads as reps, not "0 lbs".
+  await expect(rows.nth(2)).toHaveText(/Body Squat\s*10 reps\s*first time/);
+
+  // The list runs well past the fold, and Done is still on screen.
+  await expect(rows.nth(9)).not.toBeInViewport();
+  await expect(finish.getByRole('button', { name: 'Done' })).toBeInViewport();
 });

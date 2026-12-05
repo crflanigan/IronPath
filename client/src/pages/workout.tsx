@@ -21,6 +21,7 @@ import { WorkoutFinish, pickHeadline, type WorkoutFinishData } from '@/component
 import {
   completedSetCount,
   newPersonalBests,
+  sessionBestSets,
   workoutProgress,
 } from '@/lib/workout-summary';
 import { calculateDayStreak } from '@/lib/streak';
@@ -440,6 +441,11 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
           localWorkoutStorage.getStreakDays(),
         ),
         bests: newPersonalBests(completedWorkout, bests),
+        bestSets: sessionBestSets(
+          completedWorkout,
+          workouts,
+          localWorkoutStorage.getPersonalBestResets(),
+        ),
         headline: pickHeadline(),
       });
     } catch (error) {
