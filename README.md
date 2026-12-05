@@ -146,7 +146,6 @@ The screenshots come from `scripts/screenshots/readme.spec.ts`: three months of 
 ## 🔄 Roadmap
 
 * Pictures for the core exercises
-* Bigger touch targets on the workout page ([#166](https://github.com/crflanigan/IronPath/issues/166))
 * Editing custom exercises after they're created (currently add and remove)
 * Code-splitting the client bundle
 * React 19, once nested dialogs stop closing the one beneath them ([#191](https://github.com/crflanigan/IronPath/issues/191))

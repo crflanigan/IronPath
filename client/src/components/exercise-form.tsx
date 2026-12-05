@@ -246,7 +246,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
             onClick={() => setExpanded(true)}
             aria-expanded={false}
             aria-label={`Show ${localExercise.machine}`}
-            className="flex w-full items-center justify-between text-left"
+            className="tap-target flex w-full items-center justify-between text-left"
           >
             <span className="min-w-0 flex-1 pr-3">
               <span className="block truncate text-sm font-semibold text-gray-900 dark:text-white">
@@ -267,7 +267,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
           </button>
         </CardContent>
       ) : (
-      <CardContent className="p-4">
+      <CardContent className="p-4 max-[359px]:px-3">
         <div className="flex items-center justify-between mb-3">
           {/*
             * Foldable again once finished, so checking a number does not leave
@@ -280,7 +280,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
               onClick={() => setExpanded(false)}
               aria-expanded={true}
               aria-label={`Hide ${localExercise.machine}`}
-              className="min-w-0 flex-1 pr-2 text-left"
+              className="tap-target min-w-0 flex-1 pr-2 text-left"
             >
               <h4 className="font-semibold text-gray-900 dark:text-white">{localExercise.machine}</h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -356,7 +356,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
             onClick={() => setEditingNote(true)}
             aria-label={note ? `Edit note for ${localExercise.machine}` : `Add a note for ${localExercise.machine}`}
             data-testid="exercise-note"
-            className={`-mt-1 mb-3 flex max-w-full items-center gap-1.5 rounded-lg py-1 text-left text-xs ${
+            className={`tap-target -mt-1 mb-3 flex max-w-full items-center gap-1.5 rounded-lg py-1 text-left text-xs ${
               note
                 ? 'font-medium text-gray-700 dark:text-gray-200'
                 : 'text-gray-400 hover:text-primary dark:text-gray-500'
@@ -372,12 +372,17 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
           {/* Column heads. The placeholders said the same thing, but only
               while a field was empty — and these are prefilled from last time,
               so in practice the three boxes were never labelled. */}
-          <div className="eyebrow flex items-center space-x-2 px-2" aria-hidden="true">
-            <span className="w-8">Sets</span>
-            <span className="w-16 text-center">lbs</span>
-            <span className="w-2" />
-            <span className="w-14 text-center">reps</span>
-            <span className="w-16 text-center">rest</span>
+          {/*
+            * The same columns as the set rows below, shrinking by the same
+            * rules, so the heads stay over their fields on a narrow screen.
+            */}
+          <div className="eyebrow flex items-center gap-2 px-2 max-[359px]:gap-1.5" aria-hidden="true">
+            <span className="w-8 shrink-0">Sets</span>
+            <span className="w-16 min-w-[2.75rem] text-center">lbs</span>
+            <span className="w-2 shrink-0" />
+            <span className="w-14 min-w-[2.75rem] text-center">reps</span>
+            <span className="w-16 min-w-[2.75rem] text-center">rest</span>
+            <span className="w-9 shrink-0" />
           </div>
           <div className="sr-only">Sets</div>
           
@@ -390,7 +395,10 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
             return (
               <div
                 key={index}
-                className={`flex items-center space-x-2 rounded-xl border p-2 transition-colors duration-200 ${
+                // py-1.5 with 44px fields is the same height as the old p-2
+                // with 40px ones: the fields reach the touch minimum and the
+                // row does not grow.
+                className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 transition-colors duration-200 max-[359px]:gap-1.5 ${
                   status === 'completed' ? 'border-transparent bg-primary/10 dark:bg-primary/[0.12]' :
                   status === 'current' ? 'border-primary/40 bg-card shadow-sm dark:bg-white/[0.03]' :
                   'border-transparent bg-gray-50 dark:bg-white/[0.03]'
@@ -400,14 +408,14 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                     disappeared once used, and a set ticked by mistake was
                     recorded as lifted with no way back short of deleting the
                     workout. The badge that shows the tick is the undo, so it
-                    adds nothing to the row. Taller than it looks, to be hit
-                    with a thumb, without growing the row. */}
+                    adds nothing to the row. Its tap area is 44px square,
+                    though the tick drawn is 24px. */}
                 {status === 'completed' ? (
                   <button
                     type="button"
                     aria-label={`Mark set ${index + 1} incomplete`}
                     onClick={() => updateSet(index, 'completed', false)}
-                    className="-my-1 flex h-11 w-8 shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="tap-target flex h-11 w-8 shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-90">
                       <Check className="h-3 w-3 animate-pop-in" strokeWidth={4} aria-hidden="true" />
@@ -437,12 +445,12 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                     }
                   }}
                   onFocus={focusToEnd}
-                  className={`nums w-16 px-1 text-center text-sm font-semibold ${weightError ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
+                  className={`nums h-11 w-16 min-w-[2.75rem] px-1 text-center text-sm font-semibold ${weightError ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                   placeholder="lbs"
                   disabled={false}
                 />
                 
-                <span className="text-xs text-gray-500 dark:text-gray-400">×</span>
+                <span className="w-2 shrink-0 text-center text-xs text-gray-500 dark:text-gray-400">×</span>
                 
                 <Input
                   type="text"
@@ -457,7 +465,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                     }
                   }}
                   onFocus={focusToEnd}
-                  className={`nums w-14 px-1 text-center text-sm font-semibold ${repsError ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
+                  className={`nums h-11 w-14 min-w-[2.75rem] px-1 text-center text-sm font-semibold ${repsError ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                   placeholder="reps"
                   disabled={false}
                 />
@@ -490,7 +498,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                     });
                     updateSet(index, 'rest', formatRest(digits));
                   }}
-                  className={`nums w-16 px-1 text-center text-sm font-medium text-gray-600 dark:text-gray-300 ${restError ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
+                  className={`nums h-11 w-16 min-w-[2.75rem] px-1 text-center text-sm font-medium text-gray-600 dark:text-gray-300 ${restError ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                   placeholder="rest"
                   disabled={false}
                 />
@@ -501,7 +509,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                     size="sm"
                     aria-label={`Mark set ${index + 1} complete`}
                     onClick={(event) => markSetComplete(index, event.currentTarget)}
-                    className="bg-brand h-9 w-9 shrink-0 rounded-full p-0 text-primary-foreground shadow-glow hover:bg-transparent hover:text-primary-foreground hover:brightness-110"
+                    className="tap-target bg-brand h-9 w-9 shrink-0 rounded-full p-0 text-primary-foreground shadow-glow hover:bg-transparent hover:text-primary-foreground hover:brightness-110"
                   >
                     <Check className="!size-4" strokeWidth={3} aria-hidden="true" />
                   </Button>
@@ -519,6 +527,12 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                     PR
                     <span className="sr-only"> — new personal best</span>
                   </span>
+                )}
+
+                {/* Holds the tick's column in rows without one, so on a narrow
+                    screen every row's fields shrink alike and stay lined up. */}
+                {status !== 'current' && recordIndex !== index && (
+                  <span className="w-9 shrink-0" aria-hidden="true" />
                 )}
               </div>
             );

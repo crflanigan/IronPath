@@ -507,7 +507,9 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
 
   return (
     <ErrorBoundary>
-      <div className="max-w-md mx-auto p-4 space-y-5 scroll-mt-20" ref={topRef}>
+      {/* A little less padding under 360px, where a set row is tightest:
+          small phones, and an iPhone with Safari's text size turned up. */}
+      <div className="max-w-md mx-auto p-4 max-[359px]:px-3 space-y-5 scroll-mt-20" ref={topRef}>
       {/* Header */}
       <div className="flex animate-rise-in items-center gap-3">
         <Button
@@ -515,7 +517,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
           variant="ghost"
           size="sm"
           onClick={onNavigateBack}
-          className="h-10 w-10 shrink-0 rounded-full border border-gray-200/80 bg-card p-0 shadow-card dark:border-white/[0.06]"
+          className="tap-target h-10 w-10 shrink-0 rounded-full border border-gray-200/80 bg-card p-0 shadow-card dark:border-white/[0.06]"
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
@@ -606,6 +608,12 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                 *
                 * Costs ~40px on a 4472px page, because the Core Block is six
                 * rows rather than the fifty this page has in total.
+                *
+                * Later the fields went from 40px to 44px tall, the touch
+                * minimum, and so did each tick's tap area. Both grew with the
+                * row, so the 20px between rows is still dead space: a tap now
+                * has to miss by 42px to land on the next row's tick, the same
+                * as before, and a tap just short of a tick now counts.
                 */}
               <div className="space-y-5">
                 {workout.abs.map((absExercise, index) => (
@@ -646,7 +654,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                               );
                             }}
                             onFocus={focusToEnd}
-                            className="w-16 text-sm"
+                            className="h-11 w-16 text-sm"
                             placeholder="reps"
                           />
                           <span className="text-xs text-gray-500 dark:text-gray-400">reps</span>
@@ -658,7 +666,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                             aria-label={`Time for ${absExercise.name}`}
                             value={absExercise.time || ''}
                             onChange={(e) => handleAbsUpdate(index, 'time', e.target.value)}
-                            className="w-16 text-sm"
+                            className="h-11 w-16 text-sm"
                             placeholder="time"
                           />
                           <span className="text-xs text-gray-500 dark:text-gray-400">time</span>
@@ -671,7 +679,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                         onClick={() =>
                           handleAbsUpdate(index, 'completed', !absExercise.completed)
                         }
-                        className="hover:bg-transparent"
+                        className="tap-target hover:bg-transparent"
                       >
                         <Tick done={Boolean(absExercise.completed)} />
                       </Button>
@@ -693,7 +701,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                   size="sm"
                   aria-label={`Mark cardio ${workout.cardio?.completed ? 'incomplete' : 'complete'}`}
                   onClick={() => handleCardioUpdate('completed', !workout.cardio?.completed)}
-                  className="hover:bg-transparent"
+                  className="tap-target hover:bg-transparent"
                 >
                   <Tick done={Boolean(workout.cardio?.completed)} />
                 </Button>
@@ -706,7 +714,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                     value={workout.cardio?.type || 'Treadmill'}
                     onValueChange={(value) => handleCardioUpdate('type', value as any)}
                   >
-                    <SelectTrigger className="flex-1">
+                    <SelectTrigger className="h-11 flex-1">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -726,7 +734,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                       aria-label="Cardio duration"
                       value={workout.cardio?.duration || ''}
                       onChange={(e) => handleCardioUpdate('duration', e.target.value)}
-                      className="w-20 text-sm"
+                      className="h-11 w-20 min-w-[2.75rem] text-sm"
                       placeholder="mm:ss"
                     />
                   </div>
@@ -738,7 +746,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                       aria-label="Cardio distance"
                       value={workout.cardio?.distance || ''}
                       onChange={(e) => handleCardioUpdate('distance', e.target.value)}
-                      className="w-20 text-sm"
+                      className="h-11 w-20 min-w-[2.75rem] text-sm"
                       placeholder="miles"
                     />
                   </div>
@@ -781,7 +789,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                   dismissFirstWorkoutTip();
                   setTipDismissed(true);
                 }}
-                className="min-h-[44px] text-sm font-semibold text-primary"
+                className="min-h-[44px] min-w-[44px] text-sm font-semibold text-primary"
               >
                 Got it
               </button>

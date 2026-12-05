@@ -64,6 +64,21 @@ test('the custom workout builder names every control', async ({ page }) => {
   expect(await unnamedControls(page)).toEqual([]);
 });
 
+/**
+ * The equipment filter was named only by its setting ("⚖️Both"), so a screen
+ * reader said what it was set to but not what it was. Its name now says both,
+ * and keeps the visible word in it, so asking for "Both" by voice still works.
+ */
+test('the equipment filter says what it filters, and how it is set', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Create or Edit Custom Workout' }).click();
+  await page.getByRole('button', { name: 'Create Custom Workout' }).first().click();
+  const builder = page.getByTestId('custom-workout-builder');
+
+  await builder.getByRole('button', { name: 'Filter by equipment: Both', exact: true }).click();
+  await expect(builder.getByRole('button', { name: 'Filter by equipment: Weights', exact: true })).toBeVisible();
+});
+
 test('the workout page names every control', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: "Start Today's Workout" }).click();
