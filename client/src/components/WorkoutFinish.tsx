@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import confetti from 'canvas-confetti';
-import { Check, Dumbbell, Flame, Layers, Timer, Trophy } from 'lucide-react';
+import { Check, Flame, Layers, Timer, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { NewBest } from '@/lib/workout-summary';
+import type { NewBest, SessionBestSet } from '@/lib/workout-summary';
 import { formatBestDate } from '@/lib/personal-best';
 
 /** "1 lb", "60 lbs". */
 const lbs = (n: number) => `${n} ${n === 1 ? 'lb' : 'lbs'}`;
+
+/** "125 lbs × 10", or "20 reps" for a bodyweight move logged at 0. */
+const setText = ({ weight, reps }: { weight: number; reps: number }) =>
+  weight === 0 ? `${reps} ${reps === 1 ? 'rep' : 'reps'}` : `${lbs(weight)} × ${reps}`;
 
 /**
  * The end of a workout.
  *
  * Finishing used to produce a toast and, two seconds later, the calendar —
  * the same thing that happens when you save a setting. An hour of work
- * deserves a moment that says what the hour amounted to: how long, how much
- * weight, and whether you left stronger than you arrived.
+ * deserves a moment that says what the hour amounted to: how long, how many
+ * sets, and whether you left stronger than you arrived.
  *
  * It waits for a tap rather than dismissing itself. The old timer existed
  * because there was nothing to read.
@@ -25,6 +29,12 @@ const lbs = (n: number) => `${n} ${n === 1 ? 'lb' : 'lbs'}`;
  * sets were ticked each time, not strength, and read as a gimmick to the
  * person it was congratulating. Strength shows where it is real: per
  * exercise, as a personal best.
+ *
+ * The total itself ("Weight moved: 23,140 lbs") went for the same reason.
+ * Weight x reps summed across unrelated machines is a big number that only
+ * grows with how much you did, and there is nothing to do with it: no one
+ * plans their next session around it. In its place is the question it stood
+ * in for, asked per exercise: your best set today, and last time's.
  */
 
 export interface WorkoutFinishData {
@@ -32,10 +42,11 @@ export interface WorkoutFinishData {
   dateLabel: string;
   /** Minutes, or null when the session could not be timed honestly. */
   duration: number | null;
-  volume: number;
   sets: number;
   streak: number;
   bests: NewBest[];
+  /** Best set on each exercise, with last time's. */
+  bestSets: SessionBestSet[];
   /** Chosen when the workout is completed, so it is stable while on screen. */
   headline: readonly [string, string];
 }
@@ -122,12 +133,12 @@ function Stat({
   testId: string;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-gray-200/80 bg-card p-3.5 shadow-card dark:border-white/[0.06]">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
-        <Icon className="h-5 w-5" aria-hidden="true" />
+    <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-gray-200/80 bg-card px-2 py-3.5 text-center shadow-card dark:border-white/[0.06]">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <div className="flex items-baseline gap-1" data-testid={testId}>
+        <div className="flex items-baseline justify-center gap-0.5" data-testid={testId}>
           <span className="nums text-2xl font-bold leading-none text-gray-900 dark:text-white">
             {value}
           </span>
@@ -156,7 +167,6 @@ export function WorkoutFinish({
     if (open) celebrate(hasBests);
   }, [open, hasBests]);
 
-  const volume = useCountUp(data?.volume ?? 0, open);
   const minutes = useCountUp(data?.duration ?? 0, open);
   const sets = useCountUp(data?.sets ?? 0, open);
   const streak = useCountUp(data?.streak ?? 0, open);
@@ -172,7 +182,7 @@ export function WorkoutFinish({
           className="app-backdrop fixed inset-0 z-50 overflow-y-auto bg-gray-50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-300 dark:bg-gray-900"
         >
           {data && (
-            <div className="mx-auto flex min-h-full max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))]">
+            <div className="mx-auto flex min-h-full max-w-md flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))]">
               <div className="flex flex-col items-center text-center">
                 <span className="relative flex h-20 w-20 items-center justify-center">
                   <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-primary/20 [animation-duration:1.8s] [animation-iteration-count:2]" />
@@ -189,7 +199,8 @@ export function WorkoutFinish({
                 <p className="mt-1 animate-rise-in text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>
               </div>
 
-              <div className="mt-6 grid animate-rise-in grid-cols-2 gap-3 [animation-delay:120ms]">
+              {/* Three across: a 2x2 grid with one tile gone left a hole. */}
+              <div className="mt-6 grid animate-rise-in grid-cols-3 gap-2.5 [animation-delay:120ms]">
                 <Stat
                   icon={Timer}
                   label="Duration"
@@ -197,14 +208,6 @@ export function WorkoutFinish({
                   unit={data.duration === null ? undefined : 'min'}
                   tone="bg-sky-500/10 text-sky-500"
                   testId="finish-duration"
-                />
-                <Stat
-                  icon={Dumbbell}
-                  label="Weight moved"
-                  value={volume.toLocaleString()}
-                  unit="lbs"
-                  tone="bg-primary/10 text-primary"
-                  testId="finish-volume"
                 />
                 <Stat
                   icon={Layers}
@@ -265,7 +268,37 @@ export function WorkoutFinish({
                 </div>
               )}
 
-              <div className="mt-auto pt-8">
+              {data.bestSets.length > 0 && (
+                /*
+                 * A log, not a scoreboard. Last time sits beside today in
+                 * plain grey, with no arrows and no "+5": a number that went
+                 * down is a deload or a bad day, and the gold section above
+                 * already marks anything that beat a record.
+                 */
+                <section className="mt-5 animate-rise-in [animation-delay:200ms]" data-testid="finish-best-sets">
+                  <h3 className="eyebrow mb-2 px-1">Best set on each exercise</h3>
+                  <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-200/80 bg-card shadow-card dark:divide-white/[0.06] dark:border-white/[0.06]">
+                    {data.bestSets.map(row => (
+                      <li key={row.machine} className="flex items-center gap-3 px-3.5 py-2.5" data-testid="finish-best-set">
+                        <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-gray-900 dark:text-white">
+                          {row.machine}
+                        </span>
+                        <span className="nums shrink-0 text-right">
+                          <span className="block text-sm font-semibold text-gray-900 dark:text-white">
+                            {setText(row)}
+                          </span>
+                          <span className="block text-xs text-gray-500 dark:text-gray-400">
+                            {row.previous ? `last time ${setText(row.previous)}` : 'first time'}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Pinned, so a long list never puts Done out of reach. */}
+              <div className="sticky bottom-0 -mx-5 mt-auto bg-gradient-to-t from-gray-50 from-60% to-transparent px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 dark:from-gray-900">
                 <Button size="lg" className="w-full" onClick={onDone}>
                   Done
                 </Button>

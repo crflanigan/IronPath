@@ -1,5 +1,6 @@
 import type { Exercise, Workout } from '@shared/schema';
-import type { PersonalBest } from '@/lib/personal-best';
+import type { PersonalBest, PersonalBestReset } from '@/lib/personal-best';
+import { heaviestCompletedSet, liftProgress, type SessionPoint } from '@/lib/progression';
 
 /**
  * What a finished session amounted to.
@@ -24,13 +25,51 @@ function beats(a: { weight: number; reps: number }, b: { weight: number; reps: n
   return a.weight > b.weight || (a.weight === b.weight && a.reps > b.reps);
 }
 
-/** Total weight moved: weight x reps, summed over every completed set. */
-export function workoutVolume(workout: Pick<Workout, 'exercises'>): number {
-  return workout.exercises.reduce(
-    (total, exercise) =>
-      total + loggedSets(exercise).reduce((sum, set) => sum + set.weight * set.reps, 0),
-    0,
+/** One exercise's best set in a session, beside the one from the session before. */
+export interface SessionBestSet {
+  machine: string;
+  weight: number;
+  reps: number;
+  /** Best set from the most recent earlier session; absent the first time. */
+  previous?: SessionPoint;
+}
+
+/**
+ * The best set on each exercise in a workout, with last time's beside it.
+ *
+ * This is what the finish screen shows where "Weight moved" used to be. A
+ * total summed across unrelated machines answers nothing; this answers the
+ * question it stood in for — which lifts moved and which stalled — one
+ * exercise at a time, so ticking more sets cannot inflate it.
+ *
+ * "Last time" is the most recent earlier session with a completed set on that
+ * exercise, from any workout, and it is read through `liftProgress` with the
+ * same resets. So it is always the previous point on that exercise's progress
+ * chart: the two can never disagree.
+ *
+ * In workout order. An exercise with nothing ticked is left out.
+ */
+export function sessionBestSets(
+  workout: Workout,
+  history: Workout[],
+  resets: PersonalBestReset[] = [],
+): SessionBestSet[] {
+  const earlier = liftProgress(
+    history.filter(w => w.id !== workout.id && w.date < workout.date),
+    resets,
   );
+  const lastTime = new Map(earlier.map(lift => [lift.machine, lift.points[lift.points.length - 1]]));
+
+  const rows: SessionBestSet[] = [];
+  const seen = new Set<string>();
+  for (const exercise of workout.exercises) {
+    if (seen.has(exercise.machine)) continue;
+    seen.add(exercise.machine);
+    const best = heaviestCompletedSet(workout, exercise.machine);
+    if (!best) continue;
+    rows.push({ machine: exercise.machine, ...best, previous: lastTime.get(exercise.machine) });
+  }
+  return rows;
 }
 
 export function completedSetCount(workout: Pick<Workout, 'exercises'>): number {

@@ -21,8 +21,8 @@ import { WorkoutFinish, pickHeadline, type WorkoutFinishData } from '@/component
 import {
   completedSetCount,
   newPersonalBests,
+  sessionBestSets,
   workoutProgress,
-  workoutVolume,
 } from '@/lib/workout-summary';
 import { calculateDayStreak } from '@/lib/streak';
 import { dismissFirstWorkoutTip, hasDismissedFirstWorkoutTip } from '@/lib/onboarding';
@@ -433,7 +433,6 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
           day: 'numeric',
         }),
         duration: completedWorkout.duration,
-        volume: workoutVolume(completedWorkout),
         sets: completedSetCount(completedWorkout),
         // The stored list has not re-rendered with this completion yet, so
         // count it in by hand.
@@ -442,6 +441,11 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
           localWorkoutStorage.getStreakDays(),
         ),
         bests: newPersonalBests(completedWorkout, bests),
+        bestSets: sessionBestSets(
+          completedWorkout,
+          workouts,
+          localWorkoutStorage.getPersonalBestResets(),
+        ),
         headline: pickHeadline(),
       });
     } catch (error) {

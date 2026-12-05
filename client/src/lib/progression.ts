@@ -47,7 +47,8 @@ export interface LiftProgress {
   sessions: number;
 }
 
-function heaviestCompletedSet(
+/** Heaviest completed set of one exercise in a workout; at the same weight, more reps. */
+export function heaviestCompletedSet(
   workout: Workout,
   machine: string,
 ): { weight: number; reps: number } | undefined {
