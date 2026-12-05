@@ -385,12 +385,15 @@ export function CustomWorkoutBuilderModal({
           >
             <span className="truncate">+ New exercise</span>
           </Button>
+          {/* Named for what it is as well as how it is set; the visible word
+              stays in the name, so "tap Both" still works by voice. */}
           <button
             type="button"
             onClick={cycleFilter}
+            aria-label={`Filter by equipment: ${filterLabel[equipmentFilter].label}`}
             className="flex w-20 cursor-pointer select-none flex-col items-center gap-0.5 rounded-xl bg-gray-100 p-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-200 dark:hover:bg-white/10"
           >
-            <span className="text-2xl leading-none">{filterLabel[equipmentFilter].icon}</span>
+            <span className="text-2xl leading-none" aria-hidden="true">{filterLabel[equipmentFilter].icon}</span>
             <span className="leading-none">{filterLabel[equipmentFilter].label}</span>
           </button>
         </div>

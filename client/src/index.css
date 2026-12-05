@@ -119,6 +119,29 @@
   .eyebrow {
     @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400;
   }
+
+  /*
+   * A tap area of at least 44×44, centred on the control, without changing
+   * how big the control looks or how much room it takes.
+   *
+   * 44pt is Apple's minimum and the workout page is used one-handed between
+   * sets. Growing every small control instead would have lengthened a page
+   * that is already several screens long. A control that is already bigger
+   * in one direction keeps its size there. Anything carrying this must not
+   * use its own ::after.
+   */
+  .tap-target {
+    position: relative;
+  }
+  .tap-target::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

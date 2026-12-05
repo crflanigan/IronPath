@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type ElementHandle, type Locator, type Page } from '@playwright/test';
 
 async function startTodaysWorkout(page: Page) {
   await page.goto('/');
@@ -95,40 +95,145 @@ test.describe('the reference-photo button', () => {
 });
 
 /**
- * The Core Block's six completion ticks sit in a column. They are the controls
- * that actually get mis-tapped — reaching for one and unchecking the row above.
+ * Where a tap really lands, measured rather than read off the CSS.
  *
- * The fix is separation rather than a bigger target, and the direction matters:
- * at 36px tall, widening these to the usual 44px would cut the gap between them
- * from 16px to 8px, so taps that currently land in dead space and do nothing
- * would start hitting the neighbour. This asserts both halves of that — more
- * space between them, and no growth in height that would eat the space back.
+ * From the control's centre, walk outward in each direction and ask the
+ * browser what a tap at each point would hit, to a quarter of a pixel. That
+ * counts invisible tap areas (the `tap-target` utility, pseudo-elements), and
+ * it counts a neighbour that overlaps and wins: the area is only what
+ * actually reaches this control.
  */
-test('the Core Block ticks keep real space between them', async ({ page }) => {
+type TapArea = { width: number; height: number; top: number; bottom: number; centre: number };
+
+/** Runs in the page. Self-contained, because Playwright sends its source. */
+function probe(el: Element): TapArea | null {
+  const owns = (hit: Element | null) => !!hit && (hit === el || el.contains(hit));
+  el.scrollIntoView({ block: 'center' });
+  const r = el.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  if (!owns(document.elementFromPoint(cx, cy))) return null;
+  const reach = (dx: number, dy: number) => {
+    let lo = 0;
+    let hi = 60;
+    while (hi - lo > 0.25) {
+      const mid = (lo + hi) / 2;
+      const x = cx + dx * mid;
+      const y = cy + dy * mid;
+      const inside = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && owns(document.elementFromPoint(x, y));
+      if (inside) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const up = reach(0, -1);
+  const down = reach(0, 1);
+  return {
+    width: reach(-1, 0) + reach(1, 0),
+    height: up + down,
+    top: cy - up + scrollY,
+    bottom: cy + down + scrollY,
+    centre: cy + scrollY,
+  };
+}
+
+const tapArea = (el: ElementHandle) => el.evaluate(probe);
+
+/**
+ * Every control on the workout page can be hit across at least 44×44: the
+ * minimum for a screen used one-handed between sets. Measured with a set
+ * ticked, the rest timer counting, and a finished exercise folded, so the
+ * controls those bring are in it too.
+ */
+test('every control on the workout page has a tap area of at least 44×44', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ironpath_rest_timer', '1'));
+  await startTodaysWorkout(page);
+  const tick = (n: number) => page.getByRole('button', { name: `Mark set ${n} complete` }).first().click();
+  await tick(1); await tick(2); await tick(3);
+  await page.reload();
+  await page.waitForTimeout(1200);
+  await tick(1);
+  await expect(page.getByTestId('rest-timer')).toBeVisible();
+  await expect(page.locator('[aria-expanded=false][aria-label^="Show "]')).toHaveCount(1);
+
+  const controls = await page.locator('main button, main input, main [role=combobox], header button, [data-testid=rest-timer] button').elementHandles();
+  const short: string[] = [];
+  for (const el of controls) {
+    if (!(await el.isVisible())) continue;
+    const name = (await el.getAttribute('aria-label')) ?? (await el.textContent())?.trim() ?? '?';
+    const area = await tapArea(el);
+    if (!area) { short.push(`${name}: covered`); continue; }
+    if (area.width < 43.5 || area.height < 43.5) short.push(`${name}: ${area.width.toFixed(1)}×${area.height.toFixed(1)}`);
+  }
+  expect(controls.length).toBeGreaterThan(100);
+  expect(short).toEqual([]);
+});
+
+/**
+ * The Core Block's ticks sit in a column, and they are the controls that got
+ * mis-tapped: reaching for one and unchecking the row above. That was fixed
+ * with separation, not size. Later each tick's tap area grew to 44px, with its
+ * row, so the separation is unchanged where it counts: a tap has to miss a
+ * tick's centre by 42px to land on the next one, as before.
+ */
+test('the Core Block ticks are full-size targets that keep their distance', async ({ page }) => {
   await startTodaysWorkout(page);
 
-  const geometry = await page.evaluate(() => {
-    const marks = Array.from(document.querySelectorAll('button'))
-      .filter(b => /^Mark /.test(b.getAttribute('aria-label') || ''))
-      .map(b => {
-        const r = b.getBoundingClientRect();
-        return { label: b.getAttribute('aria-label')!, top: r.top + scrollY, bottom: r.bottom + scrollY, h: r.height };
-      })
-      .filter(m => !/set \d|cardio/i.test(m.label))
-      .sort((a, b) => a.top - b.top);
-
-    const gaps: number[] = [];
-    for (let i = 1; i < marks.length; i++) gaps.push(Math.round(marks[i].top - marks[i - 1].bottom));
-    return { count: marks.length, gaps, height: Math.round(marks[0]?.h ?? 0) };
-  });
-
-  expect(geometry.count, 'expected a column of Core Block ticks').toBeGreaterThan(2);
-
-  // Was 16px, which is where the mis-taps came from.
-  for (const gap of geometry.gaps) {
-    expect(gap, `gap between adjacent ticks: ${geometry.gaps.join(', ')}`).toBeGreaterThanOrEqual(24);
+  const ticks = await page.locator('button[aria-label^="Mark "]').elementHandles();
+  const areas: TapArea[] = [];
+  for (const el of ticks) {
+    const label = (await el.getAttribute('aria-label'))!;
+    if (/set \d|cardio/i.test(label)) continue;
+    const area = await tapArea(el);
+    expect(area, `${label} is covered`).not.toBeNull();
+    areas.push(area!);
   }
+  areas.sort((a, b) => a.centre - b.centre);
+  expect(areas.length, 'expected a column of Core Block ticks').toBeGreaterThan(2);
 
-  // If these ever grow, the separation above is silently spent paying for it.
-  expect(geometry.height).toBeLessThanOrEqual(40);
+  for (let i = 0; i < areas.length; i++) {
+    expect(areas[i].height).toBeGreaterThanOrEqual(43.5);
+    if (i === 0) continue;
+    // How far a tap aimed at this tick must stray to land on the one above.
+    expect(areas[i].centre - areas[i - 1].bottom).toBeGreaterThanOrEqual(41.5);
+    // Real dead space between them, where a stray tap does nothing.
+    expect(areas[i].top - areas[i - 1].bottom).toBeGreaterThanOrEqual(16);
+  }
 });
+
+/**
+ * A set row needed about 345px, so a 320px phone, or an iPhone with Safari's
+ * text size at 125%, which leaves about 312px, scrolled sideways and pushed
+ * the tick off the edge. The fields now give way, never below 44px, and every
+ * row gives way alike, so the columns stay under their heads.
+ */
+for (const width of [320, 312]) {
+  test(`a workout fits a ${width}px screen, with its columns lined up`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await startTodaysWorkout(page);
+    await page.getByRole('button', { name: /^Mark set 1 complete$/ }).first().click();
+
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scrollWidth).toBe(clientWidth);
+
+    // In the first exercise, each field sits under its head in every row,
+    // ticked or not, and none has shrunk below the touch minimum.
+    const card = page.locator('[data-exercise-card]').first();
+    const centreX = async (l: Locator) => {
+      const b = (await l.boundingBox())!;
+      return b.x + b.width / 2;
+    };
+    const heads = card.locator('.eyebrow[aria-hidden=true] > span');
+    for (const [head, field] of [[1, 'Weight'], [3, 'Reps'], [4, 'Rest']] as const) {
+      const x = await centreX(heads.nth(head));
+      for (const n of [1, 2, 3]) {
+        const input = card.getByLabel(`${field}, set ${n}`, { exact: true });
+        expect(Math.abs((await centreX(input)) - x), `${field}, set ${n}`).toBeLessThanOrEqual(2);
+        expect((await input.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+}
