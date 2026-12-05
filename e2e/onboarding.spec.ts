@@ -41,14 +41,12 @@ test.describe('the first-run tour', () => {
     await expect(tour).toBeVisible();
     await expect(tour.getByText('Step 1 of 5')).toBeVisible();
     await expect(tour.getByRole('heading', { name: 'Your month at a glance' })).toBeVisible();
+    await expect(tour).toContainText('It starts on a built-in plan');
 
     // Scoped to the tour: a bare "Next" also matches the calendar's
     // "Next month" button.
     await tour.getByRole('button', { name: 'Next' }).click();
     await expect(tour.getByRole('heading', { name: 'Which days do you train?' })).toBeVisible();
-
-    await tour.getByRole('button', { name: 'Next' }).click();
-    await expect(tour.getByRole('heading', { name: 'Build your own' })).toBeVisible();
 
     await tour.getByRole('button', { name: 'Next' }).click();
     await expect(tour.getByRole('heading', { name: 'Keep a backup' })).toBeVisible();
@@ -63,7 +61,47 @@ test.describe('the first-run tour', () => {
     await expect(tour).toContainText('not in an app store');
     await expect(tour).toContainText(/Add to Home [Ss]creen|Install app|Install IronPath/);
 
-    await tour.getByRole('button', { name: 'Got it' }).click();
+    // It ends on the question the app is built around. The two answers are
+    // the only way on: no Skip, no Next.
+    await tour.getByRole('button', { name: 'Next' }).click();
+    await expect(tour.getByText('Step 5 of 5')).toBeVisible();
+    await expect(tour.getByRole('heading', { name: 'Built-in plan, or your own?' })).toBeVisible();
+    await expect(tour).toContainText('your gym may not have the same machines');
+    await expect(tour.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+    await expect(tour.getByRole('button', { name: 'Next' })).toHaveCount(0);
+    await expect(tour.getByRole('button', { name: 'Back' })).toBeVisible();
+
+    await tour.getByRole('button', { name: 'Use the built-in plan' }).click();
+    await expect(tour).toHaveCount(0);
+    await expect(page.getByTestId('custom-workout-builder')).toHaveCount(0);
+  });
+
+  test('"Build my first workout" opens the builder, and what you save goes on the day', async ({ page }) => {
+    await asNewVisitor(page);
+    const tour = page.getByTestId('app-tour');
+    for (let i = 0; i < 4; i++) await tour.getByRole('button', { name: 'Next' }).click();
+
+    await tour.getByRole('button', { name: 'Build my first workout' }).click();
+    await expect(tour).toHaveCount(0);
+
+    // Straight into the builder, with its own walkthrough.
+    const builder = page.getByTestId('custom-workout-builder');
+    await expect(builder).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pick your exercises' })).toBeVisible();
+    await page.getByTestId('app-tour-panel').getByRole('button', { name: 'Skip' }).click();
+
+    await builder.getByRole('checkbox', { name: 'Seated Row', exact: true }).click();
+    await builder.getByLabel('Workout name').fill('My First');
+    await builder.getByRole('button', { name: 'Save Workout' }).click();
+
+    // Back on the picker, as after Create Custom Workout, and the day has it.
+    await expect(page.getByRole('button', { name: 'My First', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('selected-workout-type')).toContainText('My First');
+
+    // Answered, so it does not ask again.
+    await page.reload();
+    await expect(page.getByTestId('selected-workout-type')).toBeVisible();
     await expect(tour).toHaveCount(0);
   });
 
@@ -87,42 +125,53 @@ test.describe('the first-run tour', () => {
     await expect(page.getByTestId('app-tour').getByText('Step 1 of 4')).toBeVisible();
   });
 
-  test('keeps every highlight clear of its own panel', async ({ page }) => {
-    await asNewVisitor(page);
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`keeps every highlight clear of its own panel (${reducedMotion} motion)`, async ({ page }) => {
+      // Reduced motion changes how the page's padding lands before the tour
+      // scrolls, so the last step, the tallest panel, is checked under both.
+      await page.emulateMedia({ reducedMotion });
+      await asNewVisitor(page);
 
-    const tour = page.getByTestId('app-tour');
-    const halo = tour.locator('div[style*="box-shadow"]').first();
-    const panel = page.getByTestId('app-tour-panel');
+      const tour = page.getByTestId('app-tour');
+      const halo = tour.locator('div[style*="box-shadow"]').first();
+      const panel = page.getByTestId('app-tour-panel');
 
-    // Step two shipped broken the first time: the halo was drawn, and moved,
-    // and was completely invisible because it sat underneath the panel. An
-    // earlier version of this test only checked that the halo *moved* between
-    // steps, which the broken code also did — so it caught nothing. What
-    // matters is that the highlight is somewhere a person can actually see.
-    // Only the first three steps point at something; the install step
-    // deliberately has no target and dims the whole screen instead.
-    for (let step = 1; step <= 3; step++) {
-      await expect(halo).toBeVisible();
-      await page.waitForTimeout(700); // smooth-scroll settle
+      // Step two shipped broken the first time: the halo was drawn, and moved,
+      // and was completely invisible because it sat underneath the panel. An
+      // earlier version of this test only checked that the halo *moved* between
+      // steps, which the broken code also did — so it caught nothing. What
+      // matters is that the highlight is somewhere a person can actually see.
+      // Every step but install points at something; the install step
+      // deliberately has no target and dims the whole screen instead. The last
+      // step matters most: its panel is the tallest, with two big buttons.
+      for (let step = 1; step <= 5; step++) {
+        if (step === 4) {
+          await expect(halo).toHaveCount(0);
+          await tour.getByRole('button', { name: 'Next' }).click();
+          continue;
+        }
+        await expect(halo).toBeVisible();
+        await page.waitForTimeout(700); // smooth-scroll settle
 
-      const h = await halo.boundingBox();
-      const p = await panel.boundingBox();
-      expect(h, `step ${step}: no halo`).not.toBeNull();
-      expect(p, `step ${step}: no panel`).not.toBeNull();
+        const h = await halo.boundingBox();
+        const p = await panel.boundingBox();
+        expect(h, `step ${step}: no halo`).not.toBeNull();
+        expect(p, `step ${step}: no panel`).not.toBeNull();
 
-      expect(
-        h!.y + h!.height,
-        `step ${step}: highlight is hidden behind the tour panel`,
-      ).toBeLessThanOrEqual(p!.y + 1);
+        expect(
+          h!.y + h!.height,
+          `step ${step}: highlight is hidden behind the tour panel`,
+        ).toBeLessThanOrEqual(p!.y + 1);
 
-      expect(h!.y, `step ${step}: highlight is above the viewport`)
-        .toBeGreaterThanOrEqual(-1);
+        expect(h!.y, `step ${step}: highlight is above the viewport`)
+          .toBeGreaterThanOrEqual(-1);
 
-      if (step < 3) {
-        await tour.getByRole('button', { name: 'Next' }).click();
+        if (step < 5) {
+          await tour.getByRole('button', { name: 'Next' }).click();
+        }
       }
-    }
-  });
+    });
+  }
 
   test('puts the page back where it found it, whenever you leave', async ({ page }) => {
     // Reported from real use: dismissing part-way through left the header

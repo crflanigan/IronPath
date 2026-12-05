@@ -19,9 +19,11 @@ export interface TourPanelProps {
   body: string;
   /** Rendered under the body — the install guide uses this. */
   children?: ReactNode;
-  onSkip: () => void;
+  /** Absent on a step whose own buttons are the way out, such as a choice. */
+  onSkip?: () => void;
   onBack?: () => void;
-  onNext: () => void;
+  /** Absent on a step whose own buttons move you on. */
+  onNext?: () => void;
   isLast: boolean;
   /** Overrides positioning. The builder tour sticks it inside a dialog. */
   className?: string;
@@ -73,7 +75,7 @@ export const TourPanel = forwardRef<HTMLDivElement, TourPanelProps>(function Tou
           {/* On a one-step tour, Skip and Got it are the same action, and
               offering both invites a moment's thought about a difference that
               does not exist. */}
-          {stepCount > 1 ? (
+          {stepCount > 1 && onSkip ? (
             <Button variant="ghost" size="sm" onClick={onSkip}>
               Skip
             </Button>
@@ -86,9 +88,11 @@ export const TourPanel = forwardRef<HTMLDivElement, TourPanelProps>(function Tou
                 Back
               </Button>
             )}
-            <Button size="sm" onClick={onNext} className="px-5">
-              {isLast ? 'Got it' : 'Next'}
-            </Button>
+            {onNext && (
+              <Button size="sm" onClick={onNext} className="px-5">
+                {isLast ? 'Got it' : 'Next'}
+              </Button>
+            )}
           </div>
         </div>
       </div>
