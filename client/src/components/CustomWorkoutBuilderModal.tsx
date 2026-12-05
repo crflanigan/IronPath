@@ -590,7 +590,15 @@ export function CustomWorkoutBuilderModal({
           {warning15 && (
             <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">🚨 Danger: Too many exercises in one session isn't effective. Consider splitting it up.</p>
           )}
-          {blocks.length > 0 && <WorkoutOrder blocks={blocks} onChange={setBlocks} />}
+          {(blocks.length > 0 || selectedAbs.size > 0) && (
+            <WorkoutOrder
+              warmup={Array.from(selectedAbs)}
+              // The set's order is the saved order, so a new set in the new order.
+              onWarmupChange={next => setSelectedAbs(new Set(next))}
+              blocks={blocks}
+              onChange={setBlocks}
+            />
+          )}
           {selected.size === 0 && selectedAbs.size === 0 && (
             <p className="text-sm text-muted-foreground">
               Nothing selected — this saves as a cardio-only workout.

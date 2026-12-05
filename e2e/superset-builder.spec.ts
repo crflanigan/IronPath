@@ -173,3 +173,50 @@ test('with the rest timer on, the rest comes after each round of a superset, not
   await cards(page).nth(0).getByRole('button', { name: 'Mark set 2 complete' }).click();
   await expect(timer).toHaveCount(0);
 });
+
+/**
+ * The core exercises are part of the workout, and the first part of it, so
+ * "Your workout" lists them too: on top, in their own order, as the workout
+ * will run them. They move up and down but never join a superset.
+ */
+test('the core exercises are in "Your workout" too, first, and can be reordered', async ({ page }) => {
+  await openBuilder(page);
+  await pick(page, 'Preacher Curl', 'V-Bar Pushdown', 'Crunch', 'Knee Raise');
+
+  const warmup = order(page).getByTestId('order-warmup');
+  await expect(order(page).getByRole('heading', { name: 'Warm-up' })).toBeVisible();
+  await expect(order(page).getByRole('heading', { name: 'Main workout' })).toBeVisible();
+  await expect(warmup).toHaveText(['Crunch', 'Knee Raise']);
+  await expect(page.getByRole('button', { name: /Superset (Crunch|Knee Raise)/ })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Move Knee Raise up' }).click();
+  await expect(warmup).toHaveText(['Knee Raise', 'Crunch']);
+
+  await page.getByLabel('Workout name').fill('Core First');
+  await page.getByRole('button', { name: 'Save Workout' }).click();
+  await page.getByRole('button', { name: 'Core First', exact: true }).click();
+  await page.getByRole('button', { name: "Start Today's Workout" }).click();
+  await expect(page).toHaveURL(/\/workout\/\d+$/);
+
+  // The workout's Core Block runs in that order.
+  const ticks = page.getByRole('button', { name: /^Mark (Knee Raise|Crunch) complete$/ });
+  await expect(ticks).toHaveCount(2);
+  await expect(ticks.first()).toHaveAccessibleName('Mark Knee Raise complete');
+
+  // And editing shows it the same way.
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await page.getByRole('button', { name: 'Create or Edit Custom Workout' }).click();
+  await page.getByRole('button', { name: 'Options for Core First' }).click();
+  await page.getByRole('menuitem', { name: 'Edit workout' }).click();
+  await expect(order(page).getByTestId('order-warmup')).toHaveText(['Knee Raise', 'Crunch']);
+});
+
+test('a workout of only core exercises still lists them, without headings', async ({ page }) => {
+  await openBuilder(page);
+  await pick(page, 'Crunch', 'Knee Raise');
+  await expect(order(page).getByTestId('order-warmup')).toHaveText(['Crunch', 'Knee Raise']);
+  await expect(order(page).getByRole('heading')).toHaveCount(0);
+
+  await pick(page, 'Crunch');
+  await expect(order(page).getByTestId('order-warmup')).toHaveText(['Knee Raise']);
+});
