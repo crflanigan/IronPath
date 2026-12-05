@@ -104,6 +104,6 @@ test('the builder tour says a cardio-only workout is possible', async ({ page })
   await tour.getByRole('button', { name: 'Next' }).click();
   await tour.getByRole('button', { name: 'Next' }).click();
 
-  await expect(tour.getByRole('heading', { name: 'Name it, then save' })).toBeVisible();
+  await expect(tour.getByRole('heading', { name: 'Put it in order, then save' })).toBeVisible();
   await expect(tour, 'the tour never mentions cardio-only workouts').toContainText('cardio-only');
 });

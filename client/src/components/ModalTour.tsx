@@ -62,12 +62,17 @@ export const BUILDER_STEPS: ModalTourStep[] = [
   },
   {
     target: 'name-and-save',
-    title: 'Name it, then save',
+    title: 'Put it in order, then save',
+    // Order and supersets are explained here because this card is where the
+    // ordered list appears, and a first-time builder has ticked nothing yet,
+    // so there is no list of its own to point at. Without this, the arrows
+    // and the Superset button were only explained by a hint inside the list.
+    //
     // The cardio-only case lives here rather than in step one because this
     // step scrolls to Save — so it is read at the moment the button is in
     // front of you, not before it means anything. Otherwise it is something
     // you only notice after scrolling past every exercise to the bottom.
-    body: 'The name and Save sit below every exercise. Leave everything unticked and you get a cardio-only workout — useful for a run or a walk. Once saved you can put it on any day, or add it to your rotation.',
+    body: 'What you tick is listed here, in order. The arrows move things, and Superset between two exercises pairs them, so you do a set of each in turn. Tick nothing for a cardio-only workout. Once saved, put it on any day or in your rotation.',
   },
 ];
 

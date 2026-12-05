@@ -65,7 +65,11 @@ test.describe('the builder tour', () => {
     await expect(tour.getByRole('heading', { name: 'Not in the list?' })).toBeVisible();
 
     await tour.getByRole('button', { name: 'Next' }).click();
-    await expect(tour.getByRole('heading', { name: 'Name it, then save' })).toBeVisible();
+    await expect(tour.getByRole('heading', { name: 'Put it in order, then save' })).toBeVisible();
+    // The ordered list and the Superset button are explained here, since a
+    // first-time builder has ticked nothing and the list does not exist yet.
+    await expect(tour).toContainText('in order');
+    await expect(tour).toContainText('Superset between two exercises');
 
     await tour.getByRole('button', { name: 'Got it' }).click();
     await expect(tour).toHaveCount(0);
