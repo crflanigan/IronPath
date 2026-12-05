@@ -22,6 +22,14 @@ import { ModalTour, BUILDER_STEPS } from './ModalTour';
 import { hasSeenBuilderTour, markBuilderTourSeen } from '@/lib/onboarding';
 import { cn } from '@/lib/utils';
 import { ErrorBoundary } from './ErrorBoundary';
+import { WorkoutOrder } from './WorkoutOrder';
+import {
+  addExercise,
+  blocksFrom,
+  removeExercise,
+  supersetNumbers,
+  type Blocks,
+} from '@/lib/supersets';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -80,7 +88,9 @@ export function CustomWorkoutBuilderModal({
   reservedNames = [],
 }: CustomWorkoutBuilderModalProps) {
   const { popView } = useViewStack();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // The workout in order, as blocks: one exercise, or a superset of several.
+  const [blocks, setBlocks] = useState<Blocks>([]);
+  const selected = useMemo(() => new Set(blocks.flat()), [blocks]);
   const [selectedAbs, setSelectedAbs] = useState<Set<string>>(new Set());
   const [name, setName] = useState('');
   const [includeInSchedule, setIncludeInSchedule] = useState(false);
@@ -142,17 +152,17 @@ export function CustomWorkoutBuilderModal({
       setAddingExercise(false);
       if (template) {
         setName(template.name);
-        setSelected(new Set(template.exercises.map(e => e.machine)));
+        setBlocks(blocksFrom(template.exercises));
         setSelectedAbs(new Set((template.abs ?? []).map(a => a.name)));
         setIncludeInSchedule(template.includeInAutoSchedule ?? false);
       } else if (prefill) {
         setName(prefill.name);
-        setSelected(new Set(prefill.exercises.map(e => e.machine)));
+        setBlocks(blocksFrom(prefill.exercises));
         setSelectedAbs(new Set((prefill.abs ?? []).map(a => a.name)));
         setIncludeInSchedule(false);
       } else {
         setName('');
-        setSelected(new Set());
+        setBlocks([]);
         setSelectedAbs(new Set());
         setIncludeInSchedule(false);
       }
@@ -160,14 +170,9 @@ export function CustomWorkoutBuilderModal({
   }, [open, template, prefill]);
 
   const toggle = (machine: string) => {
-    setSelected(prev => {
-      const next = new Set(prev);
-      if (next.has(machine)) {
-        next.delete(machine);
-      } else if (next.size < 15) {
-        next.add(machine);
-      }
-      return next;
+    setBlocks(prev => {
+      if (prev.some(block => block.includes(machine))) return removeExercise(prev, machine);
+      return prev.flat().length < 15 ? addExercise(prev, machine) : prev;
     });
   };
 
@@ -247,7 +252,8 @@ export function CustomWorkoutBuilderModal({
     // something to complete.
     if (name.trim() === '' || isDuplicate) return;
     const exercises: Exercise[] = [];
-    Array.from(selected).forEach(m => {
+    const supersets = supersetNumbers(blocks);
+    blocks.flat().forEach(m => {
       const info = availableExercises.find(e => e.machine === m);
       if (!info) {
         console.warn(`Unknown exercise machine: ${m}`);
@@ -259,6 +265,7 @@ export function CustomWorkoutBuilderModal({
         equipment: info.equipment,
         feel: 'Medium',
         completed: false,
+        ...(supersets.has(m) && { superset: supersets.get(m) }),
         sets: [
           { weight: undefined, reps: undefined, rest: '', completed: false },
           { weight: undefined, reps: undefined, rest: '', completed: false },
@@ -405,7 +412,7 @@ export function CustomWorkoutBuilderModal({
               setEquipmentFilter('both');
               // Tick it straight away — you added it because you want it.
               if (saved.block === 'main') {
-                setSelected(prev => (prev.size < 15 ? new Set(prev).add(saved.name) : prev));
+                setBlocks(prev => (prev.flat().length < 15 ? addExercise(prev, saved.name) : prev));
               } else {
                 setSelectedAbs(prev => new Set(prev).add(saved.name));
               }
@@ -583,6 +590,7 @@ export function CustomWorkoutBuilderModal({
           {warning15 && (
             <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">🚨 Danger: Too many exercises in one session isn't effective. Consider splitting it up.</p>
           )}
+          {blocks.length > 0 && <WorkoutOrder blocks={blocks} onChange={setBlocks} />}
           {selected.size === 0 && selectedAbs.size === 0 && (
             <p className="text-sm text-muted-foreground">
               Nothing selected — this saves as a cardio-only workout.

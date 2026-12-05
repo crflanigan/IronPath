@@ -13,7 +13,8 @@ import { ConcurrentEditError, StorageWriteError } from '@/lib/storage';
 import type { Workout, Exercise, AbsExercise, Cardio } from '@shared/schema';
 import { parseISODate } from '@/lib/utils';
 import { Save, CheckCircle, ArrowLeft, Check, HelpCircle } from 'lucide-react';
-import { SUPERSET_EXAMPLE, supersetNumber } from '@/lib/workout-data';
+import { SUPERSET_EXAMPLE } from '@/lib/workout-data';
+import { startsSuperset, supersetLabels } from '@/lib/supersets';
 import { SupersetGuideInWorkout } from '@/components/SupersetGuide';
 import { ExerciseImageDialog } from '@/components/ExerciseImageDialog';
 import { hasExerciseImage } from '@/lib/exercise-images';
@@ -123,6 +124,8 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
     [workouts, initialWorkout.id, resetsVersion],
   );
   const focusToEnd = useCursorEndOnFocus();
+  // Which superset each exercise is in, as shown: Superset 1, 2...
+  const supersets = supersetLabels(workout.exercises);
 
   useEffect(() => {
     setWorkout(initialWorkout);
@@ -803,10 +806,10 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
         {workout.type === SUPERSET_EXAMPLE && !workout.completed && <SupersetGuideInWorkout />}
 
         {workout.exercises.map((exercise, index) => {
-          const pair = supersetNumber(workout.type, index);
+          const pair = supersets[index];
           return (
           <ErrorBoundary key={`${exercise.machine}-${index}`}>
-            {pair !== undefined && index % 2 === 0 && (
+            {startsSuperset(supersets, index) && (
               <h4 className="eyebrow px-1 pt-2 !text-primary" data-testid="superset-label">
                 Superset {pair}
               </h4>
@@ -814,17 +817,28 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
             <ExerciseForm
               exercise={exercise}
               onUpdate={(updatedExercise) => handleExerciseUpdate(index, updatedExercise)}
-              // In a superset you go back and forth between a pair, so both
-              // of the pair you are on are "now", not just the first.
+              // In a superset you go back and forth, so every unfinished
+              // exercise of the one you are on is "now", not just the first.
               isActive={
                 pair !== undefined
-                  ? pair === supersetNumber(workout.type, currentExerciseIndex) && !exercise.completed
+                  ? pair === supersets[currentExerciseIndex] && !exercise.completed
                   : index === currentExerciseIndex
               }
               personalBest={bests.get(exercise.machine)}
               onResetBest={(machine, current) => setResetting({ machine, current })}
               onSetComplete={(restTime, exerciseDone) => {
                 if (!restTimerEnabled()) return;
+                // A superset goes straight from one exercise to the next, so
+                // no rest while another of it is still to come this round. The
+                // rest comes after the last of them. A countdown still running
+                // from the last round is cleared: you are working, not resting.
+                const nextInRound =
+                  pair !== undefined &&
+                  workout.exercises.some((e, i) => i > index && supersets[i] === pair && !e.completed);
+                if (nextInRound) {
+                  setRest(null);
+                  return;
+                }
                 // Nothing to rest for after the last set of the last exercise.
                 const moreToDo = workout.exercises.some((e, i) => i !== index && !e.completed);
                 if (exerciseDone && !moreToDo) {

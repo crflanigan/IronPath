@@ -36,7 +36,15 @@ export const exerciseSchema = z.object({
   region: z.string(),
   feel: z.enum(["Light", "Medium", "Hard", "Heavy", "N/A"]),
   sets: z.array(exerciseSetSchema),
-  completed: z.boolean().default(false)
+  completed: z.boolean().default(false),
+  /**
+   * Which superset this exercise is part of. Exercises next to each other
+   * with the same number are done back and forth, a set of each in turn.
+   * Absent for an exercise done on its own, which is most of them, and for
+   * everything saved before supersets existed. The number only groups; what
+   * the screen shows ("Superset 1, 2...") is worked out from the order.
+   */
+  superset: z.number().int().positive().optional()
 });
 
 // Abs exercise schema

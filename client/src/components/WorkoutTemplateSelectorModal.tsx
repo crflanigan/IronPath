@@ -26,6 +26,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Dumbbell, HeartPulse, MoreVertical, Plus } from 'lucide-react';
 import { SUPERSET_EXAMPLE, workoutTemplates } from '@/lib/workout-data';
+import { supersetCount } from '@/lib/supersets';
+import type { Exercise } from '@shared/schema';
 import { useViewStack } from './view-stack-provider';
 import { ModalTour, TEMPLATE_STEPS } from './ModalTour';
 import { hasSeenTemplateTour, markTemplateTourSeen } from '@/lib/onboarding';
@@ -93,7 +95,7 @@ function TemplateRow({
   onSelect,
 }: {
   name: string;
-  exercises: unknown[];
+  exercises: Pick<Exercise, 'superset'>[];
   onSelect: () => void;
 }) {
   const cardioOnly = exercises.length === 0;
@@ -101,10 +103,11 @@ function TemplateRow({
   // Just the count. It also listed the muscle groups, which ran off the end
   // of the row on a phone — and a truncated list tells you less than no list.
   const count = `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`;
+  const supersets = supersetCount(exercises);
   const detail = cardioOnly
     ? 'Cardio only'
-    : name === SUPERSET_EXAMPLE
-      ? `${exercises.length / 2} supersets · ${count}`
+    : supersets > 0
+      ? `${supersets} ${supersets === 1 ? 'superset' : 'supersets'} · ${count}`
       : count;
 
   return (

@@ -3,11 +3,10 @@ import { ChevronDown, Repeat2 } from 'lucide-react';
 /**
  * How a superset works, shown with the Superset Example.
  *
- * Supersets needed no new machinery: a custom workout keeps its exercises in
- * the order they were ticked, and the workout screen lets you go back and
- * forth between two cards. What was missing was anyone saying so. This says
- * it twice: on the calendar before the example is started, with how to build
- * your own, and at the top of the workout while doing it, where it folds away.
+ * Shown twice: on the calendar before the example is started, with how to
+ * build your own, and at the top of the workout while doing it, where it
+ * folds away. Only for the example. Someone who built their own supersets
+ * has already been through this, and would see it every session.
  */
 
 const steps = [
@@ -54,8 +53,9 @@ export function SupersetGuide() {
       <Steps />
       <p className="mt-3 border-t border-primary/15 pt-3">
         <span className="font-semibold text-gray-900 dark:text-white">Make your own: </span>
-        tap Custom Workout below, then Create Custom Workout, and tick the two exercises of each pair
-        one after the other. They stay in the order you tick them.
+        tap Custom Workout below, then Create Custom Workout. Pick your exercises, and under Your
+        workout tap Superset between two of them. Or start from this one: Clone as custom, in its ⋮
+        menu.
       </p>
     </div>
   );
