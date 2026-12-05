@@ -6,7 +6,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { CalendarGrid } from '@/components/calendar-grid';
 import { WorkoutCard } from '@/components/workout-card';
 import { useWorkoutStorage } from '@/hooks/use-workout-storage';
-import { getTrainingDays, scheduleForDate, workoutTemplates } from '@/lib/workout-data';
+import { SUPERSET_EXAMPLE, getTrainingDays, scheduleForDate, supersetNumber, workoutTemplates } from '@/lib/workout-data';
+import { SupersetGuide } from '@/components/SupersetGuide';
 import { parseISODate, formatLocalDate } from '@/lib/utils';
 import { localDay, readCalendarPosition, writeCalendarPosition } from '@/lib/calendar-position';
 import { calculateDayStreak, calculateTopDayStreak } from '@/lib/streak';
@@ -396,8 +397,11 @@ export function CalendarPage() {
       cardio: true,
     };
   })();
+  const dayType = selectedWorkout?.type ?? selectedWorkoutType ?? '';
+  const isSupersetExample = dayType === SUPERSET_EXAMPLE;
   const contentsSummary = contents
     ? [
+        isSupersetExample && `${Math.ceil(contents.exercises.length / 2)} supersets`,
         contents.exercises.length > 0 &&
           `${contents.exercises.length} ${contents.exercises.length === 1 ? 'exercise' : 'exercises'}`,
         contents.core > 0 && `${contents.core} core`,
@@ -519,6 +523,8 @@ export function CalendarPage() {
             {/* Shown until the day's workout is under way. Hiding it as soon as a
                 record existed hid it from every custom workout, which gets its
                 record the moment it is picked, before anyone has looked inside. */}
+            {notStarted && isSupersetExample && <SupersetGuide />}
+
             {notStarted && contents && contents.exercises.length + contents.core > 0 && (
               <details className="group rounded-xl bg-gray-50 dark:bg-white/[0.04]" data-testid="workout-contents">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 [&::-webkit-details-marker]:hidden">
@@ -531,9 +537,17 @@ export function CalendarPage() {
                 </summary>
                 <ol className="space-y-1 px-3.5 pb-3 text-sm text-gray-600 dark:text-gray-300">
                   {contents.exercises.map((name, i) => (
-                    <li key={`${name}-${i}`} className="flex gap-2">
-                      <span className="nums w-5 shrink-0 text-right text-gray-400">{i + 1}</span>
-                      <span>{name}</span>
+                    <li key={`${name}-${i}`}>
+                      {/* The example's pairs, labelled the way the workout labels them. */}
+                      {isSupersetExample && i % 2 === 0 && (
+                        <span className="eyebrow block pb-1 pt-2 !text-primary">
+                          Superset {supersetNumber(dayType, i)}
+                        </span>
+                      )}
+                      <span className="flex gap-2">
+                        <span className="nums w-5 shrink-0 text-right text-gray-400">{i + 1}</span>
+                        <span>{name}</span>
+                      </span>
                     </li>
                   ))}
                 </ol>

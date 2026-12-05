@@ -13,7 +13,11 @@ export const defaultWorkoutCycle: string[] = [
   "Legs",
   "Chest & Shoulders",
   "Back, Biceps & Legs",
-  "Chest Day",
+  // Chest Day until December 2026. It was nearly a copy of Chest & Triceps
+  // (chest, triceps and a lateral raise, three moves in common), so it was
+  // retired and its day given to that twin. Swapped in place rather than
+  // removed: a 13-day cycle would have moved every upcoming day for everyone.
+  "Chest & Triceps",
   "Back & Biceps",
   "Chest, Shoulders & Legs",
   "Legs",

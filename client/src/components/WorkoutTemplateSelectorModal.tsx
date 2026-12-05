@@ -25,7 +25,7 @@ import {
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
 import { Dumbbell, HeartPulse, MoreVertical, Plus } from 'lucide-react';
-import { workoutTemplates } from '@/lib/workout-data';
+import { SUPERSET_EXAMPLE, workoutTemplates } from '@/lib/workout-data';
 import { useViewStack } from './view-stack-provider';
 import { ModalTour, TEMPLATE_STEPS } from './ModalTour';
 import { hasSeenTemplateTour, markTemplateTourSeen } from '@/lib/onboarding';
@@ -100,9 +100,12 @@ function TemplateRow({
   const Icon = cardioOnly ? HeartPulse : Dumbbell;
   // Just the count. It also listed the muscle groups, which ran off the end
   // of the row on a phone — and a truncated list tells you less than no list.
+  const count = `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`;
   const detail = cardioOnly
     ? 'Cardio only'
-    : `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`;
+    : name === SUPERSET_EXAMPLE
+      ? `${exercises.length / 2} supersets · ${count}`
+      : count;
 
   return (
     <Button
@@ -146,14 +149,17 @@ export function WorkoutTemplateSelectorModal({ open, customTemplates, onClose, o
       setHiddenPresets(localWorkoutStorage.getHiddenPresets());
     }
   }, [open]);
+  // Chest Day was retired in December 2026: it was nearly Chest & Triceps.
+  // The superset example comes last. It is here to be picked or cloned, and
+  // is never put on a day by the rotation.
   const presetList = [
-    'Chest Day',
     'Legs',
     'Back & Biceps',
     'Back, Biceps & Legs',
     'Chest & Triceps',
     'Chest & Shoulders',
     'Chest, Shoulders & Legs',
+    SUPERSET_EXAMPLE,
   ];
   const visiblePresets = presetList.filter(name => !hiddenPresets[name]);
   const handleOpenChange = (isOpen: boolean) => {

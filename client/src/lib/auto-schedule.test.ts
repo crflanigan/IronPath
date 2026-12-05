@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('renaming a custom template', () => {
   it('keeps it in the auto-schedule rotation', async () => {
     const template = await addTemplate('My Custom');
-    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest Day', 'My Custom']);
+    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest & Shoulders', 'My Custom']);
 
     await localWorkoutStorage.updateCustomTemplate(template.id, {
       name: 'My Custom Renamed',
@@ -43,7 +43,7 @@ describe('renaming a custom template', () => {
 
   it('does not leave the old name behind in the rotation', async () => {
     const template = await addTemplate('My Custom');
-    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest Day', 'My Custom']);
+    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest & Shoulders', 'My Custom']);
 
     await localWorkoutStorage.updateCustomTemplate(template.id, {
       name: 'My Custom Renamed',
@@ -57,7 +57,7 @@ describe('renaming a custom template', () => {
 
   it('leaves an unselected template out of the rotation after a rename', async () => {
     const template = await addTemplate('Not Scheduled', false);
-    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest Day']);
+    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest & Shoulders']);
 
     await localWorkoutStorage.updateCustomTemplate(template.id, {
       name: 'Still Not Scheduled',
@@ -73,7 +73,7 @@ describe('renaming a custom template', () => {
 describe('deleting a custom template', () => {
   it('removes it from the stored rotation', async () => {
     const template = await addTemplate('Doomed');
-    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest Day', 'Doomed']);
+    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest & Shoulders', 'Doomed']);
 
     await localWorkoutStorage.deleteCustomTemplate(template.id);
 
@@ -151,10 +151,10 @@ describe('an untouched rotation still behaves', () => {
   });
 
   it('honours an explicit preset selection', () => {
-    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest Day', 'Legs']);
+    localWorkoutStorage.saveAutoScheduleWorkouts(['Chest & Shoulders', 'Legs']);
 
     const cycle = getWorkoutCycle();
-    expect(cycle).toContain('Chest Day');
+    expect(cycle).toContain('Chest & Shoulders');
     expect(cycle).toContain('Legs');
     expect(cycle).not.toContain('Back & Biceps');
   });

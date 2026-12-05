@@ -12,102 +12,6 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
   exercises: TemplateExercise[];
   abs: Omit<AbsExercise, 'completed'>[];
 }>> = {
-  "Chest Day": {
-    exercises: [
-      {
-        code: "S24",
-        machine: "Adjustable Cable Crossover",
-        equipment: "machine",
-        region: "Chest Pecs",
-        feel: "Medium",
-        sets: [
-          { weight: 60, reps: 15, rest: "1:00" },
-          { weight: 70, reps: 15, rest: "1:00" },
-          { weight: 90, reps: 15, rest: "1:00" }
-        ]
-      },
-      {
-        code: "S5",
-        machine: "Seated Chest Press",
-        equipment: "machine",
-        region: "Chest Pecs",
-        feel: "Medium",
-        sets: [
-          { weight: 100, reps: 15, rest: "1:00" },
-          { weight: 115, reps: 10, rest: "1:30" },
-          { weight: 115, reps: 10, rest: "1:00" }
-        ]
-      },
-      {
-        code: "S4",
-        machine: "Pec Fly",
-        equipment: "machine",
-        region: "Outer Pecs",
-        feel: "Medium",
-        sets: [
-          { weight: 160, reps: 15, rest: "1:00" },
-          { weight: 160, reps: 15, rest: "1:00" },
-          { weight: 165, reps: 15, rest: "1:00" }
-        ]
-      },
-      {
-        code: "S12",
-        machine: "Lateral Raise",
-        equipment: "freeweight",
-        region: "Shoulders",
-        feel: "Medium",
-        sets: [
-          { weight: 60, reps: 15, rest: "1:00" },
-          { weight: 70, reps: 10, rest: "1:00" },
-          { weight: 70, reps: 10, rest: "1:00" }
-        ]
-      },
-      {
-        code: "S33",
-        machine: "Lateral Raise Machine",
-        equipment: "machine",
-        region: "Shoulders",
-        feel: "Light",
-        sets: [
-          { weight: 25, reps: 15, rest: "1:00" },
-          { weight: 25, reps: 15, rest: "1:00" },
-          { weight: 25, reps: 15, rest: "1:00" }
-        ]
-      },
-      {
-        code: "S24",
-        machine: "High-Pulley Kick Back",
-        equipment: "machine",
-        region: "Triceps",
-        feel: "Medium",
-        sets: [
-          { weight: 100, reps: 15, rest: "1:00" },
-          { weight: 120, reps: 10, rest: "1:30" },
-          { weight: 120, reps: 10, rest: "1:00" }
-        ]
-      },
-      {
-        code: "S8",
-        machine: "Seated Dip",
-        equipment: "machine",
-        region: "Outer Triceps",
-        feel: "Medium",
-        sets: [
-          { weight: 125, reps: 15, rest: "1:00" },
-          { weight: 140, reps: 10, rest: "1:00" },
-          { weight: 140, reps: 10, rest: "1:00" }
-        ]
-      }
-    ],
-    abs: [
-      { name: "Legs-Up Vertical Crunch", reps: 30 },
-      { name: "Jack Knife", reps: 30 },
-      { name: "Side Oblique Crunch", reps: 30 },
-      { name: "Reverse Crunch", reps: 30 },
-      { name: "Side Oblique Knee Raise", reps: 30 }
-    ]
-  },
-
   "Legs": {
     exercises: [
       {
@@ -846,8 +750,110 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
       { name: "Reverse Crunch", reps: 30 },
       { name: "Cross-Leg Crunch", reps: 30 }
     ]
+  },
+  /*
+   * A workout that teaches a superset, rather than a day in the rotation.
+   *
+   * Exercises go in pairs, 1 and 2, 3 and 4, 5 and 6: one set of the first,
+   * straight into one set of the second, then rest. Biceps then triceps, so
+   * one muscle rests while the other works. The first two pairs share a cable
+   * station (the same straight bar, then the same single handle, moved from
+   * the low pulley to the high one) and the third is at the dumbbell rack, so
+   * nobody crosses the gym in the middle of a pair.
+   *
+   * Listed with the built-in workouts but kept out of `defaultWorkoutCycle`:
+   * an example should not turn up on anyone's calendar by itself.
+   */
+  "Superset Example": {
+    exercises: [
+      {
+        code: "N/A",
+        machine: "Low-Pulley Straight Bar Curl",
+        equipment: "machine",
+        region: "Biceps",
+        feel: "Medium",
+        sets: [
+          { weight: 60, reps: 10, rest: "1:00" },
+          { weight: 60, reps: 10, rest: "1:00" },
+          { weight: 60, reps: 10, rest: "1:00" }
+        ]
+      },
+      {
+        code: "N/A",
+        machine: "Straight Bar Pushdown",
+        equipment: "machine",
+        region: "Triceps",
+        feel: "Medium",
+        sets: [
+          { weight: 100, reps: 10, rest: "1:30" },
+          { weight: 100, reps: 10, rest: "1:30" },
+          { weight: 100, reps: 10, rest: "1:30" }
+        ]
+      },
+      {
+        code: "N/A",
+        machine: "Low-Pulley 1-Arm Curl",
+        equipment: "machine",
+        region: "Biceps",
+        feel: "Medium",
+        sets: [
+          { weight: 30, reps: 10, rest: "1:00" },
+          { weight: 30, reps: 10, rest: "1:00" },
+          { weight: 30, reps: 10, rest: "1:00" }
+        ]
+      },
+      {
+        code: "N/A",
+        machine: "High-Pulley Kick Back",
+        equipment: "machine",
+        region: "Triceps",
+        feel: "Medium",
+        sets: [
+          { weight: 60, reps: 12, rest: "1:30" },
+          { weight: 60, reps: 12, rest: "1:30" },
+          { weight: 60, reps: 12, rest: "1:30" }
+        ]
+      },
+      {
+        code: "N/A",
+        machine: "Bar Curl",
+        equipment: "freeweight",
+        region: "Biceps",
+        feel: "Medium",
+        sets: [
+          { weight: 60, reps: 12, rest: "1:00" },
+          { weight: 60, reps: 12, rest: "1:00" },
+          { weight: 60, reps: 12, rest: "1:00" }
+        ]
+      },
+      {
+        code: "N/A",
+        machine: "Kick Back",
+        equipment: "both",
+        region: "Triceps",
+        feel: "Medium",
+        sets: [
+          { weight: 15, reps: 15, rest: "1:30" },
+          { weight: 15, reps: 15, rest: "1:30" },
+          { weight: 15, reps: 15, rest: "1:30" }
+        ]
+      }
+    ],
+    abs: []
   }
 };
+
+/** The built-in workout that shows how a superset works. Never in the rotation. */
+export const SUPERSET_EXAMPLE = "Superset Example";
+
+/**
+ * Which superset an exercise is part of, counting from 1, or undefined when
+ * the workout is not the superset example. Its exercises go in pairs, so this
+ * is the pair number; nothing else in the app pairs exercises.
+ */
+export function supersetNumber(workoutType: string, index: number): number | undefined {
+  return workoutType === SUPERSET_EXAMPLE ? Math.floor(index / 2) + 1 : undefined;
+}
 
 // The built-in 14-day cycle lives in ./workout-cycle so storage.ts can read it
 // without creating an import cycle. Re-exported so existing imports from

@@ -68,7 +68,8 @@ export const workoutTypes = [
   "Chest & Triceps",
   "Chest & Shoulders",
   "Leg Day",
-  "Chest, Shoulders & Legs"
+  "Chest, Shoulders & Legs",
+  "Superset Example"
 ] as const;
 
 /**
