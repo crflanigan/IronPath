@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import confetti from 'canvas-confetti';
-import { Check, Dumbbell, Flame, Layers, Timer, Trophy } from 'lucide-react';
+import { Check, Flame, Layers, Timer, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { NewBest } from '@/lib/workout-summary';
 import { formatBestDate } from '@/lib/personal-best';
@@ -14,8 +14,8 @@ const lbs = (n: number) => `${n} ${n === 1 ? 'lb' : 'lbs'}`;
  *
  * Finishing used to produce a toast and, two seconds later, the calendar —
  * the same thing that happens when you save a setting. An hour of work
- * deserves a moment that says what the hour amounted to: how long, how much
- * weight, and whether you left stronger than you arrived.
+ * deserves a moment that says what the hour amounted to: how long, how many
+ * sets, and whether you left stronger than you arrived.
  *
  * It waits for a tap rather than dismissing itself. The old timer existed
  * because there was nothing to read.
@@ -25,6 +25,11 @@ const lbs = (n: number) => `${n} ${n === 1 ? 'lb' : 'lbs'}`;
  * sets were ticked each time, not strength, and read as a gimmick to the
  * person it was congratulating. Strength shows where it is real: per
  * exercise, as a personal best.
+ *
+ * The total itself ("Weight moved: 23,140 lbs") went for the same reason.
+ * Weight x reps summed across unrelated machines is a big number that only
+ * grows with how much you did, and there is nothing to do with it: no one
+ * plans their next session around it.
  */
 
 export interface WorkoutFinishData {
@@ -32,7 +37,6 @@ export interface WorkoutFinishData {
   dateLabel: string;
   /** Minutes, or null when the session could not be timed honestly. */
   duration: number | null;
-  volume: number;
   sets: number;
   streak: number;
   bests: NewBest[];
@@ -122,12 +126,12 @@ function Stat({
   testId: string;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-gray-200/80 bg-card p-3.5 shadow-card dark:border-white/[0.06]">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
-        <Icon className="h-5 w-5" aria-hidden="true" />
+    <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-gray-200/80 bg-card px-2 py-3.5 text-center shadow-card dark:border-white/[0.06]">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <div className="flex items-baseline gap-1" data-testid={testId}>
+        <div className="flex items-baseline justify-center gap-0.5" data-testid={testId}>
           <span className="nums text-2xl font-bold leading-none text-gray-900 dark:text-white">
             {value}
           </span>
@@ -156,7 +160,6 @@ export function WorkoutFinish({
     if (open) celebrate(hasBests);
   }, [open, hasBests]);
 
-  const volume = useCountUp(data?.volume ?? 0, open);
   const minutes = useCountUp(data?.duration ?? 0, open);
   const sets = useCountUp(data?.sets ?? 0, open);
   const streak = useCountUp(data?.streak ?? 0, open);
@@ -189,7 +192,8 @@ export function WorkoutFinish({
                 <p className="mt-1 animate-rise-in text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>
               </div>
 
-              <div className="mt-6 grid animate-rise-in grid-cols-2 gap-3 [animation-delay:120ms]">
+              {/* Three across: a 2x2 grid with one tile gone left a hole. */}
+              <div className="mt-6 grid animate-rise-in grid-cols-3 gap-2.5 [animation-delay:120ms]">
                 <Stat
                   icon={Timer}
                   label="Duration"
@@ -197,14 +201,6 @@ export function WorkoutFinish({
                   unit={data.duration === null ? undefined : 'min'}
                   tone="bg-sky-500/10 text-sky-500"
                   testId="finish-duration"
-                />
-                <Stat
-                  icon={Dumbbell}
-                  label="Weight moved"
-                  value={volume.toLocaleString()}
-                  unit="lbs"
-                  tone="bg-primary/10 text-primary"
-                  testId="finish-volume"
                 />
                 <Stat
                   icon={Layers}

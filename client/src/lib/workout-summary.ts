@@ -24,15 +24,6 @@ function beats(a: { weight: number; reps: number }, b: { weight: number; reps: n
   return a.weight > b.weight || (a.weight === b.weight && a.reps > b.reps);
 }
 
-/** Total weight moved: weight x reps, summed over every completed set. */
-export function workoutVolume(workout: Pick<Workout, 'exercises'>): number {
-  return workout.exercises.reduce(
-    (total, exercise) =>
-      total + loggedSets(exercise).reduce((sum, set) => sum + set.weight * set.reps, 0),
-    0,
-  );
-}
-
 export function completedSetCount(workout: Pick<Workout, 'exercises'>): number {
   return workout.exercises.reduce((n, exercise) => n + loggedSets(exercise).length, 0);
 }

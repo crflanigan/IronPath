@@ -22,7 +22,6 @@ import {
   completedSetCount,
   newPersonalBests,
   workoutProgress,
-  workoutVolume,
 } from '@/lib/workout-summary';
 import { calculateDayStreak } from '@/lib/streak';
 import { dismissFirstWorkoutTip, hasDismissedFirstWorkoutTip } from '@/lib/onboarding';
@@ -433,7 +432,6 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
           day: 'numeric',
         }),
         duration: completedWorkout.duration,
-        volume: workoutVolume(completedWorkout),
         sets: completedSetCount(completedWorkout),
         // The stored list has not re-rendered with this completion yet, so
         // count it in by hand.

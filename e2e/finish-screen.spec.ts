@@ -100,12 +100,13 @@ test('finishing shows what the session amounted to, and waits for you', async ({
   const finish = page.getByTestId('workout-finish');
   await expect(finish).toBeVisible();
 
-  // 105x10 + 100x10 + 50x10 + 50x10
-  await expect(finish.getByTestId('finish-volume')).toHaveText('3,050lbs');
   await expect(finish.getByTestId('finish-sets')).toHaveText('4');
   await expect(finish.getByTestId('finish-streak')).toHaveText('1');
-  // No "N lbs more than last time": it measured ticking, not strength.
+  // No "N lbs more than last time": it measured ticking, not strength. And
+  // no total either: 3,050 lbs is a number with nothing to do about it.
   await expect(finish).not.toContainText('more than your last');
+  await expect(finish.getByTestId('finish-volume')).toHaveCount(0);
+  await expect(finish).not.toContainText('Weight moved');
 
   const bests = finish.getByTestId('finish-bests');
   await expect(bests).toContainText('New personal best');
@@ -133,6 +134,6 @@ test('a session with no records shows no trophy section', async ({ page }) => {
   await page.getByRole('button', { name: 'Complete Workout' }).click();
 
   const finish = page.getByTestId('workout-finish');
-  await expect(finish.getByTestId('finish-volume')).toHaveText('3,000lbs');
+  await expect(finish.getByTestId('finish-sets')).toHaveText('4');
   await expect(finish.getByTestId('finish-bests')).toHaveCount(0);
 });

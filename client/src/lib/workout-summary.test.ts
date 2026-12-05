@@ -6,7 +6,6 @@ import {
   formatElapsed,
   recordSetIndex,
   workoutBegun,
-  workoutVolume,
 } from './workout-summary';
 
 const exercise = (machine: string, sets: [number, number, boolean][]): Exercise =>
@@ -22,13 +21,12 @@ const exercise = (machine: string, sets: [number, number, boolean][]): Exercise 
 const workout = (id: number, date: string, type: string, exercises: Exercise[], completed = true) =>
   ({ id, date, type, exercises, abs: [], completed }) as unknown as Workout;
 
-describe('the weight moved in a session', () => {
-  it('sums weight x reps over completed sets only', () => {
+describe('the sets counted in a session', () => {
+  it('counts completed sets only', () => {
     const w = workout(1, '2026-01-01', 'Chest', [
       exercise('Press', [[100, 10, true], [100, 8, true], [120, 5, false]]),
       exercise('Fly', [[50, 12, true]]),
     ]);
-    expect(workoutVolume(w)).toBe(1000 + 800 + 600);
     expect(completedSetCount(w)).toBe(3);
   });
 });
