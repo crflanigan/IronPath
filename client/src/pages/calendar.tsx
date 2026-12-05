@@ -149,6 +149,19 @@ export function CalendarPage() {
     setPrefillTemplate(null);
   };
 
+  /**
+   * "Build my first workout", from the end of the welcome tour.
+   *
+   * The same path as Custom Workout, then Create Custom Workout: the picker
+   * goes underneath, so saving lands on it with the new workout already on
+   * the day, exactly as it does the usual way.
+   */
+  const buildFirstWorkout = () => {
+    openTemplateSelector(selectedDate ?? formatLocalDate(new Date()));
+    handleCreateCustom();
+    pushView('customWorkoutBuilder');
+  };
+
   const handleClonePreset = (presetName: string) => {
     const builtIn = workoutTemplates[presetName as keyof typeof workoutTemplates];
     if (!builtIn) return;
@@ -421,6 +434,7 @@ export function CalendarPage() {
         <AppTour
           onClose={() => setShowTour(false)}
           onTrainingDaysChange={() => setScheduleVersion(v => v + 1)}
+          onBuildWorkout={buildFirstWorkout}
         />
       )}
       <InstallPrompt />

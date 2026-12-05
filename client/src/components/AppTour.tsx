@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PencilRuler } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { isStandalone, markTourSeen } from '@/lib/onboarding';
 import { InstallGuide } from '@/components/InstallGuide';
 import { TourPanel } from '@/components/TourPanel';
@@ -8,7 +10,8 @@ import { localWorkoutStorage } from '@/lib/storage';
 
 /**
  * The first-run tour: four steps, plus an install step for anyone not
- * already running from a home screen.
+ * already running from a home screen. It ends on a question: the built-in
+ * plan, or your own?
  *
  * Two decisions worth knowing before changing this:
  *
@@ -34,13 +37,15 @@ interface Step {
   install?: boolean;
   /** Renders the weekday toggles under the body. */
   days?: boolean;
+  /** Ends the tour with a choice between the built-in plan and your own. */
+  choice?: boolean;
 }
 
 const BASE_STEPS: Step[] = [
   {
     target: 'calendar',
     title: 'Your month at a glance',
-    body: 'Tap any day to see what is scheduled and start it. Days you finish fill in, so a glance tells you how the month went.',
+    body: 'It starts on a built-in plan. Tap any day to see what is scheduled and start it. Days you finish fill in, so a glance tells you how the month went.',
   },
   /*
    * The one question the tour asks rather than tells.
@@ -55,11 +60,6 @@ const BASE_STEPS: Step[] = [
     title: 'Which days do you train?',
     body: 'Turn off the days you rest. Nothing is scheduled on them and they never break your streak. You can change this any time.',
     days: true,
-  },
-  {
-    target: 'custom-workout',
-    title: 'Build your own',
-    body: 'Make a workout from the exercise library, or add exercises it does not have — bear crawls, deadlifts, whatever you actually do.',
   },
   {
     target: 'settings',
@@ -86,8 +86,30 @@ const INSTALL_STEP: Step = {
   install: true,
 };
 
+/**
+ * The last step, and the one the app is built around.
+ *
+ * It used to be step three of four, "Build your own", worded as an extra. But
+ * the calendar a newcomer lands on is already filled with the built-in plan,
+ * made of one gym's machines, and theirs may not have them. Custom workouts
+ * are how most people should use IronPath, so the tour now ends by asking,
+ * and "Build my first workout" opens the builder (with its own walkthrough)
+ * there and then.
+ *
+ * Last rather than third so that choosing to build skips nothing: the backup
+ * step in particular is not one to miss.
+ */
+const CHOICE_STEP: Step = {
+  target: 'custom-workout',
+  title: 'Built-in plan, or your own?',
+  body: 'The built-in plan is a rotation of machine workouts, and your gym may not have the same machines. Build your own from the exercise library, add anything it is missing, then put it on any day or in your rotation. Custom Workout is always here to do this later.',
+  choice: true,
+};
+
 function buildSteps(): Step[] {
-  return isStandalone() ? BASE_STEPS : [...BASE_STEPS, INSTALL_STEP];
+  return isStandalone()
+    ? [...BASE_STEPS, CHOICE_STEP]
+    : [...BASE_STEPS, INSTALL_STEP, CHOICE_STEP];
 }
 
 /** Padding around the highlighted element, in px. */
@@ -103,10 +125,13 @@ interface Rect {
 export function AppTour({
   onClose,
   onTrainingDaysChange,
+  onBuildWorkout,
 }: {
   onClose: () => void;
   /** Lets the calendar behind the tour redraw as days are toggled. */
   onTrainingDaysChange?: () => void;
+  /** Opens the workout builder, after the tour has closed. */
+  onBuildWorkout?: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [trainingDays, setTrainingDays] = useState(getTrainingDays);
@@ -275,11 +300,29 @@ export function AppTour({
         stepCount={steps.length}
         title={step.title}
         body={step.body}
-        onSkip={finish}
+        onSkip={step.choice ? undefined : finish}
         onBack={index > 0 ? () => setIndex(i => i - 1) : undefined}
-        onNext={() => (isLast ? finish() : setIndex(i => i + 1))}
+        onNext={step.choice ? undefined : () => (isLast ? finish() : setIndex(i => i + 1))}
         isLast={isLast}
       >
+        {step.choice && (
+          <div className="grid gap-2 pt-1">
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => {
+                finish();
+                onBuildWorkout?.();
+              }}
+            >
+              <PencilRuler className="!size-4" aria-hidden="true" />
+              Build my first workout
+            </Button>
+            <Button size="lg" variant="outline" className="w-full" onClick={finish}>
+              Use the built-in plan
+            </Button>
+          </div>
+        )}
         {step.install && <InstallGuide />}
         {step.days && (
           <div className="space-y-2 pt-1">
