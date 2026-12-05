@@ -164,7 +164,7 @@ export function AutoScheduleModal({ open, onClose, customTemplates }: AutoSchedu
     <>
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="space-y-4">
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle>Customize Auto-Schedule</DialogTitle>
           <DialogDescription>
             Choose which workouts appear in the automatic rotation.

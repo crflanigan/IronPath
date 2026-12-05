@@ -35,7 +35,9 @@ export function ExerciseImageDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="p-0 max-w-md">
-        <DialogHeader className="p-4 pb-0">
+        {/* Same inset as every other dialog's title, so it sits level with
+            the close button and starts where their titles start. */}
+        <DialogHeader className="px-6 pb-0 pt-6 text-left">
           <DialogTitle>{exerciseName}</DialogTitle>
         </DialogHeader>
         {showPlaceholder ? (
