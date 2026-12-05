@@ -127,7 +127,7 @@ export function RestTimer({
             type="button"
             aria-label="Add 30 seconds"
             onClick={() => onChange({ endsAt: rest.endsAt + 30_000, total: rest.total + 30 })}
-            className="nums flex h-9 items-center gap-0.5 rounded-full bg-primary/10 px-3 text-sm font-bold text-primary active:scale-95"
+            className="tap-target nums flex h-9 items-center gap-0.5 rounded-full bg-primary/10 px-3 text-sm font-bold text-primary active:scale-95"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
             30s
@@ -137,7 +137,7 @@ export function RestTimer({
           type="button"
           aria-label={done ? 'Dismiss rest timer' : 'Skip rest'}
           onClick={() => onChange(null)}
-          className={`flex h-9 w-9 items-center justify-center rounded-full active:scale-95 ${
+          className={`tap-target flex h-9 w-9 items-center justify-center rounded-full active:scale-95 ${
             done ? 'bg-white/20' : 'bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-gray-300'
           }`}
         >
@@ -146,7 +146,8 @@ export function RestTimer({
         {!done && (
           <span
             aria-hidden="true"
-            className="bg-brand absolute bottom-0 left-0 h-[3px] transition-[width] duration-300 ease-linear"
+            // Drawn over the buttons' tap areas, so it must not catch taps.
+            className="bg-brand pointer-events-none absolute bottom-0 left-0 h-[3px] transition-[width] duration-300 ease-linear"
             style={{ width: `${fraction * 100}%` }}
           />
         )}

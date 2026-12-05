@@ -66,13 +66,13 @@ function Header() {
             </h1>
           </div>
           <div className="flex items-center gap-1">
-            <Button aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} variant="ghost" size="sm" onClick={toggleTheme} className="h-10 w-10 rounded-full p-0 text-gray-600 dark:text-gray-300">
+            <Button aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} variant="ghost" size="sm" onClick={toggleTheme} className="tap-target h-10 w-10 rounded-full p-0 text-gray-600 dark:text-gray-300">
               {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </Button>
             <SettingsDialog>
               {/* Named here because backup/restore lives behind this button and
                   is otherwise unreachable to a screen reader or a test. */}
-              <Button data-tour="settings" aria-label="Settings" variant="ghost" size="sm" className="h-10 w-10 rounded-full p-0 text-gray-600 dark:text-gray-300">
+              <Button data-tour="settings" aria-label="Settings" variant="ghost" size="sm" className="tap-target h-10 w-10 rounded-full p-0 text-gray-600 dark:text-gray-300">
                 <Settings className="h-[18px] w-[18px]" />
               </Button>
             </SettingsDialog>
