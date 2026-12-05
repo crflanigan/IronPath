@@ -44,8 +44,27 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-        <X className="h-4 w-4" />
+      {/*
+        * A round button, not a bare glyph.
+        *
+        * This was the library's stock close: a thin 16px X at 70% opacity,
+        * floating in the corner with nothing around it. It looked like a
+        * stray mark rather than a control, it was a 16px target on a phone,
+        * and in the dialogs that scroll, the list slid underneath it.
+        *
+        * It now matches the rest timer's dismiss button: a filled circle with
+        * a heavier X. The fill is opaque so scrolled content passes behind it
+        * cleanly, and the hit area reaches 44px with a pseudo-element, like
+        * the reference-photo button, so the circle itself stays small.
+        * DialogTitle leaves room for it on the right.
+        *
+        * It lines up with a title that starts 24px down, the p-6 every dialog
+        * uses. `!mt-0` because two dialogs put `space-y-4` on DialogContent,
+        * which gave this button a 16px top margin and dropped it below the
+        * title.
+        */}
+      <DialogPrimitive.Close className="absolute right-4 top-4 !mt-0 flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-600 ring-offset-background transition-[transform,background-color,color] duration-150 after:absolute after:-inset-1 after:content-[''] hover:bg-gray-200 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-90 active:bg-gray-200 disabled:pointer-events-none dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white dark:active:bg-gray-600">
+        <X className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden="true" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
@@ -88,7 +107,12 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight",
+      // The close button sits in the title's row. pr-10 keeps a long title (a
+      // lift's name, say) from running under it, and min-h-7 makes the row
+      // reach the button's bottom edge, so the description starts below it.
+      // Without that, an 18px title left the description's first line running
+      // into the button ("automatic" in Customize Auto-Schedule was cut off).
+      "min-h-7 pr-10 text-lg font-semibold leading-none tracking-tight",
       className
     )}
     {...props}
