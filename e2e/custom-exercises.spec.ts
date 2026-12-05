@@ -96,9 +96,11 @@ test('an exercise with no photo is not tappable, one with a photo still is', asy
   const panel = await openBuilder(page);
   await addExercise(page, 'Deadlift');
 
-  // No photo ships for a deadlift, so there is nothing to preview.
+  // No photo ships for a deadlift, so there is nothing to preview. Its row in
+  // the list is plain text; matched by its title, because adding it also
+  // ticks it, which puts its name in "Your workout" as well.
   await expect(panel.getByRole('button', { name: 'Deadlift', exact: true })).toHaveCount(0);
-  await expect(panel.getByText('Deadlift', { exact: true })).toBeVisible();
+  await expect(panel.getByTitle('Deadlift', { exact: true })).toBeVisible();
 
   // A built-in that does have one keeps working exactly as before.
   await panel.getByRole('button', { name: 'Seated Row', exact: true }).click();
