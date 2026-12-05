@@ -6,7 +6,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { CalendarGrid } from '@/components/calendar-grid';
 import { WorkoutCard } from '@/components/workout-card';
 import { useWorkoutStorage } from '@/hooks/use-workout-storage';
-import { SUPERSET_EXAMPLE, getTrainingDays, scheduleForDate, supersetNumber, workoutTemplates } from '@/lib/workout-data';
+import { SUPERSET_EXAMPLE, getTrainingDays, scheduleForDate, workoutTemplates } from '@/lib/workout-data';
+import { startsSuperset, supersetLabels } from '@/lib/supersets';
 import { SupersetGuide } from '@/components/SupersetGuide';
 import { parseISODate, formatLocalDate } from '@/lib/utils';
 import { localDay, readCalendarPosition, writeCalendarPosition } from '@/lib/calendar-position';
@@ -382,6 +383,7 @@ export function CalendarPage() {
     if (selectedWorkout) {
       return {
         exercises: selectedWorkout.exercises.map(e => e.machine),
+        supersets: supersetLabels(selectedWorkout.exercises),
         core: selectedWorkout.abs.length,
         cardio: Boolean(selectedWorkout.cardio),
       };
@@ -393,15 +395,17 @@ export function CalendarPage() {
     if (!source) return null;
     return {
       exercises: source.exercises.map(e => e.machine),
+      supersets: supersetLabels(source.exercises),
       core: (source.abs ?? []).length,
       cardio: true,
     };
   })();
   const dayType = selectedWorkout?.type ?? selectedWorkoutType ?? '';
   const isSupersetExample = dayType === SUPERSET_EXAMPLE;
+  const supersetTotal = contents ? Math.max(0, ...contents.supersets.map(n => n ?? 0)) : 0;
   const contentsSummary = contents
     ? [
-        isSupersetExample && `${Math.ceil(contents.exercises.length / 2)} supersets`,
+        supersetTotal > 0 && `${supersetTotal} ${supersetTotal === 1 ? 'superset' : 'supersets'}`,
         contents.exercises.length > 0 &&
           `${contents.exercises.length} ${contents.exercises.length === 1 ? 'exercise' : 'exercises'}`,
         contents.core > 0 && `${contents.core} core`,
@@ -538,10 +542,10 @@ export function CalendarPage() {
                 <ol className="space-y-1 px-3.5 pb-3 text-sm text-gray-600 dark:text-gray-300">
                   {contents.exercises.map((name, i) => (
                     <li key={`${name}-${i}`}>
-                      {/* The example's pairs, labelled the way the workout labels them. */}
-                      {isSupersetExample && i % 2 === 0 && (
+                      {/* Supersets, labelled the way the workout labels them. */}
+                      {startsSuperset(contents.supersets, i) && (
                         <span className="eyebrow block pb-1 pt-2 !text-primary">
-                          Superset {supersetNumber(dayType, i)}
+                          Superset {contents.supersets[i]}
                         </span>
                       )}
                       <span className="flex gap-2">

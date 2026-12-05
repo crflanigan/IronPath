@@ -772,6 +772,7 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
         equipment: "machine",
         region: "Biceps",
         feel: "Medium",
+        superset: 1,
         sets: [
           { weight: 60, reps: 10, rest: "1:00" },
           { weight: 60, reps: 10, rest: "1:00" },
@@ -784,6 +785,7 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
         equipment: "machine",
         region: "Triceps",
         feel: "Medium",
+        superset: 1,
         sets: [
           { weight: 100, reps: 10, rest: "1:30" },
           { weight: 100, reps: 10, rest: "1:30" },
@@ -796,6 +798,7 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
         equipment: "machine",
         region: "Biceps",
         feel: "Medium",
+        superset: 2,
         sets: [
           { weight: 30, reps: 10, rest: "1:00" },
           { weight: 30, reps: 10, rest: "1:00" },
@@ -808,6 +811,7 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
         equipment: "machine",
         region: "Triceps",
         feel: "Medium",
+        superset: 2,
         sets: [
           { weight: 60, reps: 12, rest: "1:30" },
           { weight: 60, reps: 12, rest: "1:30" },
@@ -820,6 +824,7 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
         equipment: "freeweight",
         region: "Biceps",
         feel: "Medium",
+        superset: 3,
         sets: [
           { weight: 60, reps: 12, rest: "1:00" },
           { weight: 60, reps: 12, rest: "1:00" },
@@ -832,6 +837,7 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
         equipment: "both",
         region: "Triceps",
         feel: "Medium",
+        superset: 3,
         sets: [
           { weight: 15, reps: 15, rest: "1:30" },
           { weight: 15, reps: 15, rest: "1:30" },
@@ -845,15 +851,6 @@ export const workoutTemplates: Partial<Record<WorkoutType, {
 
 /** The built-in workout that shows how a superset works. Never in the rotation. */
 export const SUPERSET_EXAMPLE = "Superset Example";
-
-/**
- * Which superset an exercise is part of, counting from 1, or undefined when
- * the workout is not the superset example. Its exercises go in pairs, so this
- * is the pair number; nothing else in the app pairs exercises.
- */
-export function supersetNumber(workoutType: string, index: number): number | undefined {
-  return workoutType === SUPERSET_EXAMPLE ? Math.floor(index / 2) + 1 : undefined;
-}
 
 // The built-in 14-day cycle lives in ./workout-cycle so storage.ts can read it
 // without creating an import cycle. Re-exported so existing imports from

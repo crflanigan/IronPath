@@ -29,7 +29,7 @@ test('the example can be put on a day, explains itself, and labels its pairs', a
   const guide = page.getByTestId('superset-guide');
   await expect(guide).toContainText('How a superset works');
   await expect(guide).toContainText('Straight into one set of the second');
-  await expect(guide).toContainText('tick the two exercises of each pair one after the other');
+  await expect(guide).toContainText('under Your workout tap Superset between two of them');
 
   const contents = page.getByTestId('workout-contents');
   await expect(contents).toContainText('3 supersets · 6 exercises · cardio');

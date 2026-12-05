@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { exerciseLibrary } from './exercise-library';
+import { supersetLabels } from './supersets';
 import {
   SUPERSET_EXAMPLE,
   defaultWorkoutCycle,
   scheduleForDate,
-  supersetNumber,
   workoutTemplates,
 } from './workout-data';
 
@@ -80,8 +80,11 @@ describe('the superset example', () => {
     expect(example.exercises.filter(e => !library.has(e.machine))).toEqual([]);
   });
 
-  it('numbers its pairs from 1, and pairs nothing else', () => {
-    expect([0, 1, 2, 3, 4, 5].map(i => supersetNumber(SUPERSET_EXAMPLE, i))).toEqual([1, 1, 2, 2, 3, 3]);
-    expect(supersetNumber('Legs', 0)).toBeUndefined();
+  it('is three supersets of two, and no other built-in workout has any', () => {
+    expect(supersetLabels(example.exercises)).toEqual([1, 1, 2, 2, 3, 3]);
+    for (const [name, template] of Object.entries(workoutTemplates)) {
+      if (name === SUPERSET_EXAMPLE) continue;
+      expect(template.exercises.filter(e => e.superset !== undefined), name).toEqual([]);
+    }
   });
 });
