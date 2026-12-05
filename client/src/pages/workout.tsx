@@ -13,6 +13,8 @@ import { ConcurrentEditError, StorageWriteError } from '@/lib/storage';
 import type { Workout, Exercise, AbsExercise, Cardio } from '@shared/schema';
 import { parseISODate } from '@/lib/utils';
 import { Save, CheckCircle, ArrowLeft, Check, HelpCircle } from 'lucide-react';
+import { SUPERSET_EXAMPLE, supersetNumber } from '@/lib/workout-data';
+import { SupersetGuideInWorkout } from '@/components/SupersetGuide';
 import { ExerciseImageDialog } from '@/components/ExerciseImageDialog';
 import { hasExerciseImage } from '@/lib/exercise-images';
 import { useToast } from '@/hooks/use-toast';
@@ -794,12 +796,27 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
           </div>
         )}
 
-        {workout.exercises.map((exercise, index) => (
+        {workout.type === SUPERSET_EXAMPLE && !workout.completed && <SupersetGuideInWorkout />}
+
+        {workout.exercises.map((exercise, index) => {
+          const pair = supersetNumber(workout.type, index);
+          return (
           <ErrorBoundary key={`${exercise.machine}-${index}`}>
+            {pair !== undefined && index % 2 === 0 && (
+              <h4 className="eyebrow px-1 pt-2 !text-primary" data-testid="superset-label">
+                Superset {pair}
+              </h4>
+            )}
             <ExerciseForm
               exercise={exercise}
               onUpdate={(updatedExercise) => handleExerciseUpdate(index, updatedExercise)}
-              isActive={index === currentExerciseIndex}
+              // In a superset you go back and forth between a pair, so both
+              // of the pair you are on are "now", not just the first.
+              isActive={
+                pair !== undefined
+                  ? pair === supersetNumber(workout.type, currentExerciseIndex) && !exercise.completed
+                  : index === currentExerciseIndex
+              }
               personalBest={bests.get(exercise.machine)}
               onResetBest={(machine, current) => setResetting({ machine, current })}
               onSetComplete={(restTime, exerciseDone) => {
@@ -816,7 +833,8 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
               }}
             />
           </ErrorBoundary>
-        ))}
+          );
+        })}
       </div>
       )}
 

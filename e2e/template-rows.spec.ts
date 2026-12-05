@@ -22,6 +22,10 @@ test('a template row says how many exercises it has, and nothing that gets cut o
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Create or Edit Custom Workout' }).click();
-  const row = page.getByRole('button', { name: 'Chest Day', exact: true });
-  await expect(row).toContainText(/^Chest Day\d+ exercises$/);
+  const row = page.getByRole('button', { name: 'Legs', exact: true });
+  await expect(row).toContainText(/^Legs\d+ exercises$/);
+  // The example says what it is.
+  await expect(page.getByRole('button', { name: 'Superset Example', exact: true })).toContainText(
+    'Superset Example3 supersets · 6 exercises',
+  );
 });

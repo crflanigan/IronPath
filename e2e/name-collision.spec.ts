@@ -20,17 +20,21 @@ test('a built-in workout name is refused', async ({ page }) => {
   await page.goto('/');
   const builder = await openBuilder(page);
 
-  await builder.getByLabel('Workout name').fill('Chest Day');
+  await builder.getByLabel('Workout name').fill('Legs');
 
   await expect(builder.getByText('is a built-in workout')).toBeVisible();
   await expect(builder.getByRole('button', { name: 'Save Workout' })).toBeDisabled();
+
+  // The example is a built-in workout too, though it is never scheduled.
+  await builder.getByLabel('Workout name').fill('Superset Example');
+  await expect(builder.getByText('is a built-in workout')).toBeVisible();
 });
 
 test('the check ignores case and surrounding spaces', async ({ page }) => {
   await page.goto('/');
   const builder = await openBuilder(page);
 
-  await builder.getByLabel('Workout name').fill('  chest day  ');
+  await builder.getByLabel('Workout name').fill('  chest & triceps  ');
 
   await expect(builder.getByText('is a built-in workout')).toBeVisible();
   await expect(builder.getByRole('button', { name: 'Save Workout' })).toBeDisabled();
