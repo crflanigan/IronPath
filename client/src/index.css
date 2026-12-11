@@ -60,8 +60,25 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Anything that shows below the app, such as under Safari's floating
+       toolbar, is the page colour rather than white. */
+    background-color: var(--background);
+  }
+
+  /*
+   * The document is a frame that never scrolls; the app scrolls inside
+   * #app-scroll. See client/src/lib/app-scroll.ts for why: an iOS bug moves
+   * anything pinned to the screen once the keyboard has been up.
+   */
+  html, body, #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  #app-scroll {
     /*
-     * No scroll anchoring on the document.
+     * No scroll anchoring.
      *
      * Chromium nudges the scroll position to keep on-screen content still
      * while the page above it changes size. Here that meant the page could
@@ -71,6 +88,7 @@
      * The app sets its own scroll positions; iOS Safari has never anchored.
      */
     overflow-anchor: none;
+    overscroll-behavior-y: contain;
   }
 
   body {

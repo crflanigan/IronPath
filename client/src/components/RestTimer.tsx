@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus, X } from 'lucide-react';
 import { formatSeconds, restTimerSoundEnabled } from '@/lib/workout-prefs';
+import { APP_SHELL_ID } from '@/lib/app-scroll';
 
 /**
  * The rest countdown that starts when a set is ticked.
@@ -104,12 +106,14 @@ export function RestTimer({
   const done = remaining <= 0;
   const fraction = done ? 0 : Math.min(1, remaining / rest.total);
 
-  return (
+  // In the app's frame, where the tab bar sits on other pages, rather than
+  // fixed to the screen: see app-scroll.ts. The workout page has no tab bar.
+  const timer = (
     <div
       data-testid="rest-timer"
       role="timer"
       aria-label={done ? 'Rest over' : `Rest: ${formatSeconds(remaining)} left`}
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] z-40 flex justify-center px-4"
+      className="pointer-events-none absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-4"
     >
       <div
         className={`pointer-events-auto relative flex animate-rise-in items-center gap-3 overflow-hidden rounded-full border py-1.5 pl-5 pr-1.5 shadow-float backdrop-blur-xl transition-colors duration-300 ${
@@ -154,4 +158,7 @@ export function RestTimer({
       </div>
     </div>
   );
+
+  const shell = document.getElementById(APP_SHELL_ID);
+  return shell ? createPortal(timer, shell) : timer;
 }
