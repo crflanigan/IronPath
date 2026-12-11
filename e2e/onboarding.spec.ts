@@ -191,10 +191,11 @@ test.describe('the first-run tour', () => {
       await page.waitForTimeout(300);
 
       const state = await page.evaluate(() => ({
-        scrollY: Math.round(window.scrollY),
+        // The app scrolls inside #app-scroll; the document never does.
+        scrollY: Math.round(document.getElementById('app-scroll')!.scrollTop + window.scrollY),
         headerBottom:
           document.querySelector('header')?.getBoundingClientRect().bottom ?? -1,
-        padding: document.body.style.paddingBottom,
+        padding: document.getElementById('app-scroll')!.style.paddingBottom,
       }));
 
       expect(state.scrollY, `dismissed after ${stepsToAdvance} steps`).toBe(0);

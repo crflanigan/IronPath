@@ -24,7 +24,7 @@ test('a backup exports and restores through the UI', async ({ page }) => {
     )
     .toBe(true);
 
-  await page.getByRole('button', { name: 'Calendar' }).click();
+  await page.getByRole('button', { name: 'Go back' }).click();
 
   // Export, and keep the bytes the browser actually wrote.
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -75,7 +75,7 @@ test('a file that is not a backup is refused without touching anything', async (
   await page.goto('/');
   await page.getByRole('button', { name: "Start Today's Workout" }).click();
   await expect(page).toHaveURL(/\/workout\/\d+$/);
-  await page.getByRole('button', { name: 'Calendar' }).click();
+  await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page.getByRole('button', { name: /Completed/ })).toBeVisible();
 
   const before = await page.evaluate(() => localStorage.getItem('ironpath_workouts'));

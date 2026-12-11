@@ -7,6 +7,7 @@ import { TourPanel } from '@/components/TourPanel';
 import { TrainingDayPicker, describeTrainingDays } from '@/components/TrainingDayPicker';
 import { getTrainingDays } from '@/lib/workout-data';
 import { localWorkoutStorage } from '@/lib/storage';
+import { appScroller } from '@/lib/app-scroll';
 
 /**
  * The first-run tour: four steps, plus an install step for anyone not
@@ -174,7 +175,7 @@ export function AppTour({
    */
   const scrollOnOpen = useRef(0);
   useLayoutEffect(() => {
-    scrollOnOpen.current = window.scrollY;
+    scrollOnOpen.current = appScroller().scrollTop;
   }, []);
 
   // Bring the target into the part of the screen the panel is not covering.
@@ -185,15 +186,16 @@ export function AppTour({
   // button to a position underneath the panel, so the halo was drawn but
   // invisible — the step looked like it had simply failed.
   //
-  // Padding the body by the panel height guarantees there is always enough
-  // scroll room to lift a target clear, even one at the very bottom of the
-  // page. Restored on unmount.
+  // Padding the scroll area by the panel height guarantees there is always
+  // enough scroll room to lift a target clear, even one at the very bottom of
+  // the page. Restored on unmount.
   useLayoutEffect(() => {
     const panel = panelRef.current;
     const panelHeight = panel?.offsetHeight ?? 0;
+    const scroller = appScroller();
 
-    const previousPadding = document.body.style.paddingBottom;
-    document.body.style.paddingBottom = `${panelHeight}px`;
+    const previousPadding = scroller.style.paddingBottom;
+    scroller.style.paddingBottom = `${panelHeight}px`;
 
     const el = step.target
       ? document.querySelector(`[data-tour="${step.target}"]`)
@@ -208,7 +210,7 @@ export function AppTour({
       // restore below has run — so a quick dismissal stranded the page
       // part-scrolled with the header off the top. Instant also makes the
       // halo measurement deterministic instead of racing a settle timer.
-      window.scrollBy({ top: delta });
+      scroller.scrollBy({ top: delta });
     }
 
     // The scroll is instant, so the target is already in place; one frame is
@@ -217,7 +219,7 @@ export function AppTour({
 
     return () => {
       window.cancelAnimationFrame(frame);
-      document.body.style.paddingBottom = previousPadding;
+      scroller.style.paddingBottom = previousPadding;
     };
   }, [step.target, measure]);
 
@@ -235,7 +237,7 @@ export function AppTour({
    */
   useEffect(() => {
     return () => {
-      window.scrollTo({ top: scrollOnOpen.current, behavior: 'auto' });
+      appScroller().scrollTo({ top: scrollOnOpen.current, behavior: 'auto' });
     };
   }, []);
 

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Switch, Route, useLocation, useParams } from 'wouter';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -11,6 +12,7 @@ import { useWorkoutStorage } from '@/hooks/use-workout-storage';
 import { CalendarDays, Dumbbell, Moon, Sun, Settings, TrendingUp } from 'lucide-react';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { APP_SCROLL_ID, APP_SHELL_ID } from '@/lib/app-scroll';
 
 /**
  * The two destinations, as a floating bar at the bottom of the screen.
@@ -19,16 +21,20 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
  * from the thumb that has to reach it, and a second full-width band of chrome
  * stacked on the first. Down here it is one reach away and the header gets to
  * be a single quiet line.
+ *
+ * Positioned in the app's frame, not fixed to the screen: see app-scroll.ts.
+ * Not shown during a workout, where the only thing it offers is leaving, and
+ * the back button at the top already does that.
  */
 function Navigation() {
   const [location, setLocation] = useLocation();
   const tabs = [
-    { path: '/', label: 'Calendar', icon: CalendarDays, active: location === '/' || location.startsWith('/workout') },
+    { path: '/', label: 'Calendar', icon: CalendarDays, active: location === '/' },
     { path: '/history', label: 'History', icon: TrendingUp, active: location === '/history' },
   ];
 
   return (
-    <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <nav className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div className="pointer-events-auto flex gap-1 rounded-full border border-gray-200/80 bg-white/80 p-1.5 shadow-float backdrop-blur-xl dark:border-white/10 dark:bg-gray-800/80">
         {tabs.map(({ path, label, icon: Icon, active }) => (
           <button
@@ -113,26 +119,61 @@ function WorkoutRoute() {
   );
 }
 
-function AppContent() {
-  return (
-    <div className="app-backdrop min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
-      <Header />
+/**
+ * After the keyboard closes, put back any pan iOS left on the document.
+ *
+ * The document cannot scroll, but iOS still slides it up to show a focused
+ * field above the keyboard, and does not always slide it back. Nothing else
+ * ever moves the document, so anything but 0 is that pan.
+ */
+function useUndoKeyboardPan() {
+  useEffect(() => {
+    let timer: number | undefined;
+    const onFocusOut = () => {
+      window.clearTimeout(timer);
+      // Long enough for the keyboard to finish closing, and for focus to have
+      // moved on if it went straight to the next field.
+      timer = window.setTimeout(() => {
+        const active = document.activeElement;
+        const typing = active instanceof HTMLElement && active.matches('input, textarea, select, [contenteditable]');
+        if (!typing && (window.scrollX !== 0 || window.scrollY !== 0)) window.scrollTo(0, 0);
+      }, 350);
+    };
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+}
 
-      {/* Bottom padding clears the floating tab bar. */}
-      <main className="flex-1 pb-28">
-        <Switch>
-          <Route path="/" component={CalendarPage} />
-          <Route path="/workout/:id" component={WorkoutRoute} />
-          <Route path="/history" component={HistoryPage} />
-          <Route>
-            <div className="max-w-md mx-auto p-4 text-center">
-              <p className="text-gray-600 dark:text-gray-400">Page not found</p>
-              <Button onClick={() => window.location.href = '/'} className="mt-4">Go to Calendar</Button>
-            </div>
-          </Route>
-        </Switch>
-      </main>
-      <Navigation />
+function AppContent() {
+  const [location] = useLocation();
+  const inWorkout = location.startsWith('/workout');
+  useUndoKeyboardPan();
+
+  return (
+    // The frame: exactly the screen, never scrolls. See app-scroll.ts.
+    <div id={APP_SHELL_ID} className="app-backdrop relative h-full overflow-hidden bg-gray-50 dark:bg-gray-900">
+      <div id={APP_SCROLL_ID} className="h-full overflow-y-auto">
+        <Header />
+
+        {/* Bottom padding clears the floating tab bar, or the rest timer. */}
+        <main className="pb-28">
+          <Switch>
+            <Route path="/" component={CalendarPage} />
+            <Route path="/workout/:id" component={WorkoutRoute} />
+            <Route path="/history" component={HistoryPage} />
+            <Route>
+              <div className="max-w-md mx-auto p-4 text-center">
+                <p className="text-gray-600 dark:text-gray-400">Page not found</p>
+                <Button onClick={() => window.location.href = '/'} className="mt-4">Go to Calendar</Button>
+              </div>
+            </Route>
+          </Switch>
+        </main>
+      </div>
+      {!inWorkout && <Navigation />}
     </div>
   );
 }

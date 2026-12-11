@@ -69,7 +69,7 @@ test('a started workout appears on the calendar after navigating back', async ({
   await page.getByRole('button', { name: "Start Today's Workout" }).click();
   await expect(page).toHaveURL(/\/workout\/\d+$/);
 
-  await page.getByRole('button', { name: 'Calendar' }).click();
+  await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page).toHaveURL(/\/$/);
 
   // The selected day now has a workout attached. Asserting on the 🕒 glyph

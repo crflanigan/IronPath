@@ -35,7 +35,8 @@ test.describe('the reference-photo button', () => {
     await photo.scrollIntoViewIfNeeded();
     await page.waitForTimeout(200);
 
-    const pageHeightBefore = await page.evaluate(() => document.body.scrollHeight);
+    const pageHeight = () => page.evaluate(() => document.getElementById('app-scroll')!.scrollHeight);
+    const pageHeightBefore = await pageHeight();
     const box = (await photo.boundingBox())!;
 
     // The drawn control is still small — this fix must not change the layout.
@@ -51,7 +52,7 @@ test.describe('the reference-photo button', () => {
     // Nothing reflowed as a result of the larger target.
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
-    expect(await page.evaluate(() => document.body.scrollHeight)).toBe(pageHeightBefore);
+    expect(await pageHeight()).toBe(pageHeightBefore);
   });
 
   test('does not steal the tap meant for the control next to it', async ({ page }) => {
@@ -128,6 +129,8 @@ function probe(el: Element): TapArea | null {
   };
   const up = reach(0, -1);
   const down = reach(0, 1);
+  // The app scrolls inside #app-scroll, not the document.
+  const scrollY = document.getElementById('app-scroll')!.scrollTop;
   return {
     width: reach(-1, 0) + reach(1, 0),
     height: up + down,
@@ -213,9 +216,10 @@ for (const width of [320, 312]) {
     await startTodaysWorkout(page);
     await page.getByRole('button', { name: /^Mark set 1 complete$/ }).first().click();
 
+    // The page scrolls inside #app-scroll, so that is what would scroll sideways.
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.getElementById('app-scroll')!.scrollWidth,
+      clientWidth: document.getElementById('app-scroll')!.clientWidth,
     }));
     expect(scrollWidth).toBe(clientWidth);
 
