@@ -5,8 +5,8 @@ import { trackPageLoads, waitForServiceWorker } from './helpers';
  * Service worker behaviour, in a real browser. The unit tests pin the caching
  * strategy; these cover the things only a browser can show — that the page is
  * not reloaded out from under the user, that the app genuinely works with the
- * network switched off, and that navigations still reach the network so a
- * deploy can land.
+ * network switched off, that opening it never waits on the network, and that
+ * it still asks the network in the background so a deploy can land.
  */
 
 test('a first visit loads the page exactly once', async ({ page }) => {
@@ -107,8 +107,36 @@ test('a new deploy reaches an already-installed app', async ({ page, context }) 
     await route.fulfill({ response, body });
   });
 
+  // This start opens the copy on the phone, without waiting for the network,
+  // and fetches the deploy in the background...
   await page.reload();
+  await expect(page).toHaveTitle(/IronPath —/);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await (await caches.match('/index.html'))?.text()) ?? ''),
+    )
+    .toContain('IronPath vNext');
 
+  // ...so the next start opens the deploy.
+  await page.reload();
   await expect(page).toHaveTitle('IronPath vNext');
   await expect(page.getByRole('heading', { name: 'IronPath' })).toBeVisible();
+});
+
+test('opening the app does not wait for the network', async ({ page, context }) => {
+  await page.goto('/');
+  await waitForServiceWorker(page);
+
+  // A weak signal: the page request connects and then nothing arrives for
+  // ten seconds. The app used to sit on a blank screen for all of it.
+  await context.route('**/', async route => {
+    await new Promise(resolve => setTimeout(resolve, 10_000));
+    await route.continue().catch(() => {});
+  });
+
+  const started = Date.now();
+  await page.reload({ waitUntil: 'commit' });
+  await expect(page.getByRole('button', { name: "Start Today's Workout" })).toBeVisible({ timeout: 5_000 });
+  expect(Date.now() - started).toBeLessThan(3_000);
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
 });

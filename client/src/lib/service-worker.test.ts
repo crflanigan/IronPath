@@ -21,6 +21,10 @@ const SHELL_HTML =
   '<script type="module" crossorigin src="/assets/index-XYZ789.js"></script>' +
   '</body></html>';
 
+/** Later builds, as a deploy would serve them. */
+const NEXT_HTML = SHELL_HTML.replace('ABC123', 'NEXT11').replace('XYZ789', 'NEXT22');
+const LATER_HTML = SHELL_HTML.replace('ABC123', 'LATER1').replace('XYZ789', 'LATER3');
+
 type StoredResponse = {
   url: string;
   ok: boolean;
@@ -55,23 +59,46 @@ const cacheKey = (key: string | { url: string }) =>
 function createHarness({ offline = false }: { offline?: boolean } = {}) {
   const store = new Map<string, Map<string, StoredResponse>>();
   const fetched: string[] = [];
+  /** What the server answers for a URL, when it is not the default. */
+  const pages = new Map<string, string>();
+  /** URLs the server fails (not ok), like a bundle missing mid-deploy. */
+  const down = new Set<string>();
+  /** A signal that connects and then never delivers. */
+  const network = { hang: false };
 
   const fetchImpl = vi.fn(async (request: string | { url: string }) => {
     const url = typeof request === 'string' ? request : request.url;
     fetched.push(url);
     if (offline) throw new Error('offline');
+    if (network.hang) return new Promise<StoredResponse>(() => {});
+    const full = cacheKey(url);
+    if (down.has(full)) return makeResponse(url, '', false);
+    if (pages.has(full)) return makeResponse(url, pages.get(full));
     return makeResponse(url, url.endsWith('index.html') || url.endsWith('/') ? SHELL_HTML : 'body');
   });
 
   function openCache(name: string) {
     if (!store.has(name)) store.set(name, new Map());
     const entries = store.get(name)!;
+    // Like the real Cache API, a response that is not ok is a failure, and
+    // addAll stores nothing at all if any one of its requests fails.
     return {
       async addAll(urls: string[]) {
-        for (const url of urls) entries.set(cacheKey(url), await fetchImpl(url));
+        const responses: StoredResponse[] = [];
+        for (const url of urls) responses.push(await fetchImpl(url));
+        if (responses.some(r => !r.ok)) throw new TypeError('addAll: a request failed');
+        urls.forEach((url, i) => entries.set(cacheKey(url), responses[i]));
       },
       async add(url: string) {
-        entries.set(cacheKey(url), await fetchImpl(url));
+        const response = await fetchImpl(url);
+        if (!response.ok) throw new TypeError('add: request failed');
+        entries.set(cacheKey(url), response);
+      },
+      async keys() {
+        return Array.from(entries.keys(), url => ({ url }));
+      },
+      async delete(key: string | { url: string }) {
+        return entries.delete(cacheKey(key));
       },
       async put(key: string | { url: string }, value: StoredResponse) {
         entries.set(cacheKey(key), value);
@@ -115,7 +142,13 @@ function createHarness({ offline = false }: { offline?: boolean } = {}) {
     { error: () => makeResponse('error', '', false) },
   );
 
-  return { handlers, self, caches, store, fetched, fetchImpl };
+  /** Work a fetch event handed to waitUntil, so a test can wait for it. */
+  const pending: Promise<unknown>[] = [];
+  const settle = async () => {
+    while (pending.length) await pending.shift();
+  };
+
+  return { handlers, self, caches, store, fetched, fetchImpl, pages, down, network, pending, settle };
 }
 
 async function runInstall(h: ReturnType<typeof createHarness>) {
@@ -132,6 +165,7 @@ async function runFetch(
   h.handlers.fetch({
     request: { method: 'GET', mode: 'no-cors', ...request },
     respondWith: (p: Promise<StoredResponse | undefined>) => (responded = p),
+    waitUntil: (p: Promise<unknown>) => h.pending.push(p),
   });
   return responded ? await responded : undefined;
 }
@@ -191,13 +225,76 @@ describe('install precaching', () => {
 });
 
 describe('fetch strategy', () => {
-  it('serves navigations from the network so deploys land', async () => {
+  it('opens the app from the cache at once, without waiting for the network', async () => {
     await runInstall(harness);
-    harness.fetched.length = 0;
+    // Weak signal: connected, and nothing ever arrives. Waiting on the
+    // network here is what held a cold start on a black screen for seconds;
+    // if the worker waited, this would never resolve.
+    harness.network.hang = true;
 
-    await runFetch(harness, { mode: 'navigate', url: 'https://ironpath.app/' });
+    const response = await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
 
-    expect(harness.fetched).toContain('https://ironpath.app/');
+    expect(await response?.text()).toBe(SHELL_HTML);
+  });
+
+  it('still asks the network every time, so a deploy opens on the next start', async () => {
+    await runInstall(harness);
+    harness.pages.set(`${ORIGIN}/`, NEXT_HTML);
+
+    const first = await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
+    expect(await first?.text(), 'this start opens what is cached').toBe(SHELL_HTML);
+    expect(harness.fetched).toContain(`${ORIGIN}/`);
+    await harness.settle();
+
+    const second = await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/history` });
+    expect(await second?.text(), 'the next start opens the deploy').toBe(NEXT_HTML);
+  });
+
+  it("caches a deploy's bundles before switching to it, so the next start works offline", async () => {
+    await runInstall(harness);
+    harness.pages.set(`${ORIGIN}/`, NEXT_HTML);
+    await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
+    await harness.settle();
+
+    const cache = await harness.caches.open('ironpath-v3-ironpath');
+    expect(await cache.match('/assets/index-NEXT22.js')).toBeDefined();
+    expect(await cache.match('/assets/index-NEXT11.css')).toBeDefined();
+  });
+
+  it("keeps the current app when a deploy's bundles cannot all be fetched", async () => {
+    await runInstall(harness);
+    harness.pages.set(`${ORIGIN}/`, NEXT_HTML);
+    harness.down.add(`${ORIGIN}/assets/index-NEXT22.js`);
+
+    await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
+    await harness.settle();
+
+    const next = await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
+    expect(await next?.text(), 'a page whose script is missing must not become the app').toBe(SHELL_HTML);
+  });
+
+  it('drops bundles two deploys old, and keeps the ones the running app may need', async () => {
+    await runInstall(harness);
+    const cache = await harness.caches.open('ironpath-v3-ironpath');
+
+    harness.pages.set(`${ORIGIN}/`, NEXT_HTML);
+    await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
+    await harness.settle();
+    expect(await cache.match('/assets/index-XYZ789.js'), 'the app replaced may still be running').toBeDefined();
+
+    harness.pages.set(`${ORIGIN}/`, LATER_HTML);
+    await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
+    await harness.settle();
+    expect(await cache.match('/assets/index-XYZ789.js')).toBeUndefined();
+    expect(await cache.match('/assets/index-ABC123.css')).toBeUndefined();
+    expect(await cache.match('/assets/index-NEXT22.js')).toBeDefined();
+    expect(await cache.match('/assets/index-LATER3.js')).toBeDefined();
+  });
+
+  it('goes to the network on a first visit, when nothing is cached yet', async () => {
+    const response = await runFetch(harness, { mode: 'navigate', url: `${ORIGIN}/` });
+    expect(await response?.text()).toBe(SHELL_HTML);
+    expect(harness.fetched).toContain(`${ORIGIN}/`);
   });
 
   it('falls back to the cached shell when the network is gone', async () => {
