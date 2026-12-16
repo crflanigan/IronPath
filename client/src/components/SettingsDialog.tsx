@@ -1,6 +1,6 @@
 import { useState, ChangeEvent, useEffect } from 'react';
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { ChevronRight, Download, Eye, Repeat, Sparkles, Smartphone, Timer, Upload, Volume2, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Download, Repeat, Sparkles, Smartphone, Timer, Upload, Volume2, type LucideIcon } from 'lucide-react';
 import { keepScreenOnEnabled, restTimerEnabled, restTimerSoundEnabled, setKeepScreenOnEnabled, setRestTimerEnabled, setRestTimerSoundEnabled } from '@/lib/workout-prefs';
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog';
 import { localWorkoutStorage } from '@/lib/storage';
@@ -204,12 +204,11 @@ export function SettingsDialog({ children }: { children: React.ReactNode }) {
           <SettingsRow icon={Repeat} onClick={() => setScheduleOpen(true)}>
             Customize Auto-Schedule
           </SettingsRow>
-          <SettingsRow
-            icon={Eye}
-            onClick={() => { localWorkoutStorage.saveHiddenPresets({}); toast({ title: 'Presets restored', description: 'All presets are visible.' }); }}
-          >
-            Show Hidden Workout Presets
-          </SettingsRow>
+          {/* "Show Hidden Workout Presets" used to sit here: one tap, no
+              confirmation, every hidden workout back at once, beside the row
+              people open to change their rotation. Hidden workouts are now
+              shown again one at a time, from the Hidden section at the end of
+              the workout list, where they were hidden. */}
           {/* Replaces a "don't show this again" checkbox on the tour itself.
               Skipping already means never again, so the only control worth
               having is the one that brings it back. */}

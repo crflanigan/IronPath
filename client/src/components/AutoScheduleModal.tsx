@@ -8,15 +8,6 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from '@/components/ui/alert-dialog';
 import { localWorkoutStorage, CustomWorkoutTemplate } from '@/lib/storage';
 import { defaultWorkoutCycle } from '@/lib/workout-data';
 
@@ -26,6 +17,26 @@ interface AutoScheduleModalProps {
   customTemplates?: CustomWorkoutTemplate[];
 }
 
+/** "A", "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  if (names.length < 2) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * Which workouts the calendar rotates through. That, and only that.
+ *
+ * Unticking a built-in workout used to end in a second question: "would you
+ * also like to hide it from the Create/Edit Custom Workout menu?", with a
+ * "Don't show again" box and three buttons. That was the only way to hide one,
+ * so hiding was found by accident or not at all. Hiding now lives where the
+ * workouts do, on the ⋮ beside each one in the workout list, and this dialog
+ * just saves what is ticked.
+ *
+ * A hidden workout is never scheduled, so it is not offered here; a line says
+ * which are hidden and where to bring them back. Its tick is kept as it was,
+ * so showing it again restores its place in the rotation.
+ */
 export function AutoScheduleModal({ open, onClose, customTemplates }: AutoScheduleModalProps) {
   const presetNames = useMemo(
     () => Array.from(new Set(defaultWorkoutCycle)),
@@ -35,14 +46,10 @@ export function AutoScheduleModal({ open, onClose, customTemplates }: AutoSchedu
     customTemplates ?? []
   );
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<string[]>([]);
   const [warning, setWarning] = useState(false);
-  const [draftHidden, setDraftHidden] = useState<Record<string, boolean>>({});
-  const [promptPrefs, setPromptPrefs] = useState<Record<string, boolean>>({});
-  const [pendingPresets, setPendingPresets] = useState<string[] | null>(null);
-  const [dontShowAgain, setDontShowAgain] = useState(false);
-  const initialSelected = useRef<Set<string>>(new Set());
-  const originalHidden = useRef<Record<string, boolean>>({});
-  const saveList = useRef<string[]>([]);
+  /** Hidden workouts that were in the rotation, kept there on save. */
+  const keptWhileHidden = useRef<string[]>([]);
 
   useEffect(() => {
     if (customTemplates) {
@@ -59,175 +66,91 @@ export function AutoScheduleModal({ open, onClose, customTemplates }: AutoSchedu
   useEffect(() => {
     if (open) {
       const stored = localWorkoutStorage.getAutoScheduleWorkouts();
-      let initial: string[];
-      if (stored.length === 0) {
-        initial = [
-          ...presetNames,
-          ...templates.filter(t => t.includeInAutoSchedule).map(t => t.name),
-        ];
-      } else {
-        initial = stored;
-      }
-      initialSelected.current = new Set(initial);
-      setSelected(new Set(initial));
+      // Nothing stored means never customised: every built-in workout, and
+      // the custom ones marked for the rotation when they were made.
+      const initial =
+        stored.length === 0
+          ? [...presetNames, ...templates.filter(t => t.includeInAutoSchedule).map(t => t.name)]
+          : stored;
 
-      const hidden = localWorkoutStorage.getHiddenPresets();
-      originalHidden.current = hidden;
-      setDraftHidden(hidden);
-      setPromptPrefs(localWorkoutStorage.getPresetPromptPrefs());
+      const hiddenMap = localWorkoutStorage.getHiddenPresets();
+      const hiddenNames = presetNames.filter(name => hiddenMap[name]);
+      keptWhileHidden.current = initial.filter(name => hiddenMap[name]);
+      setHidden(hiddenNames);
+      setSelected(new Set(initial.filter(name => !hiddenMap[name])));
       setWarning(false);
     }
   }, [open, templates, presetNames]);
 
   const toggle = (name: string) => {
-    if (selected.has(name)) {
-      if (presetNames.includes(name)) {
-        if (promptPrefs[name]) {
-          setDraftHidden(prev => ({
-            ...prev,
-            [name]: originalHidden.current[name] ?? false,
-          }));
-        }
+    const next = new Set(selected);
+    if (next.has(name)) {
+      if (next.size === 1) {
+        setWarning(true);
+        return;
       }
-      setSelected(prev => {
-        const next = new Set(prev);
-        if (next.size === 1) {
-          setWarning(true);
-          return prev;
-        }
-        next.delete(name);
-        return next;
-      });
+      next.delete(name);
     } else {
-      setSelected(prev => new Set(prev).add(name));
+      next.add(name);
       setWarning(false);
-      if (presetNames.includes(name)) {
-        setDraftHidden(prev => {
-          if (prev[name]) {
-            return { ...prev, [name]: false };
-          }
-          return prev;
-        });
-      }
     }
+    setSelected(next);
   };
 
   const handleSave = () => {
-    const list = Array.from(selected);
-    if (list.length === 0) return;
-    const removed = Array.from(initialSelected.current).filter(
-      name => !selected.has(name) && presetNames.includes(name)
-    );
-    const toPrompt = removed.filter(name => !promptPrefs[name]);
-    if (toPrompt.length > 0) {
-      saveList.current = list;
-      setPendingPresets(toPrompt);
-      setDontShowAgain(false);
-      return;
-    }
-    localWorkoutStorage.saveHiddenPresets(draftHidden);
-    localWorkoutStorage.savePresetPromptPrefs(promptPrefs);
-    localWorkoutStorage.saveAutoScheduleWorkouts(list);
+    if (selected.size === 0) return;
+    localWorkoutStorage.saveAutoScheduleWorkouts([...Array.from(selected), ...keptWhileHidden.current]);
     onClose();
   };
 
-  const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) onClose();
-  };
+  const shownPresets = presetNames.filter(name => !hidden.includes(name));
 
-  const finalize = (hide: boolean) => {
-    if (!pendingPresets) return;
-    setPendingPresets(null);
-    setDraftHidden(prev => {
-      const updated = { ...prev };
-      pendingPresets.forEach(name => {
-        updated[name] = hide;
-      });
-      localWorkoutStorage.saveHiddenPresets(updated);
-      return updated;
-    });
-    if (dontShowAgain) {
-      setPromptPrefs(prev => {
-        const updated = { ...prev };
-        pendingPresets.forEach(name => {
-          updated[name] = true;
-        });
-        localWorkoutStorage.savePresetPromptPrefs(updated);
-        return updated;
-      });
-    }
-    localWorkoutStorage.saveAutoScheduleWorkouts(saveList.current);
-    onClose();
-  };
+  const row = (key: string | number, name: string) => (
+    <label
+      key={key}
+      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 text-sm font-medium text-gray-900 dark:text-gray-100"
+    >
+      <Checkbox aria-label={name} checked={selected.has(name)} onCheckedChange={() => toggle(name)} />
+      <span>{name}</span>
+    </label>
+  );
 
   return (
-    <>
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={isOpen => !isOpen && onClose()}>
       <DialogContent className="space-y-4">
         <DialogHeader className="text-left">
           <DialogTitle>Customize Auto-Schedule</DialogTitle>
           <DialogDescription>
-            Choose which workouts appear in the automatic rotation.
+            Tick the workouts the calendar rotates through.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-          <div>
-            <div className="font-medium mb-2">Presets</div>
-            <div className="space-y-2">
-              {presetNames.map(name => (
-                <label key={name} className="flex items-center space-x-2 text-sm">
-                  <Checkbox aria-label={name} checked={selected.has(name)} onCheckedChange={() => toggle(name)} />
-                  <span>{name}</span>
-                </label>
-              ))}
-            </div>
-          </div>
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto">
+          {shownPresets.length > 0 && (
+            <section aria-label="Built-in workouts">
+              <div className="eyebrow mb-1 px-1">Built-in</div>
+              {shownPresets.map(name => row(name, name))}
+            </section>
+          )}
           {templates.length > 0 && (
-            <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
-              <div className="font-medium mb-2">My Workouts</div>
-              <div className="space-y-2">
-                {templates.map(t => (
-                  <label key={t.id} className="flex items-center space-x-2 text-sm">
-                    <Checkbox aria-label={t.name} checked={selected.has(t.name)} onCheckedChange={() => toggle(t.name)} />
-                    <span>{t.name}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
+            <section aria-label="Custom workouts">
+              <div className="eyebrow mb-1 px-1">Custom</div>
+              {templates.map(t => row(t.id, t.name))}
+            </section>
+          )}
+          {hidden.length > 0 && (
+            <p data-testid="hidden-note" className="px-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+              {listNames(hidden)} {hidden.length === 1 ? 'is' : 'are'} hidden, so not scheduled.
+              Show {hidden.length === 1 ? 'it' : 'them'} again from Custom Workout, under Hidden.
+            </p>
           )}
         </div>
         {warning && (
-          <p className="text-red-600 text-sm">At least one workout must be selected to continue.</p>
+          <p className="text-sm text-red-600 dark:text-red-400">Keep at least one workout in the rotation.</p>
         )}
         <Button onClick={handleSave} disabled={selected.size === 0} className="w-full">
           Save
         </Button>
       </DialogContent>
     </Dialog>
-    <AlertDialog
-      open={pendingPresets !== null}
-      onOpenChange={o => !o && setPendingPresets(null)}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            You removed "{pendingPresets?.join(', ')}" from your auto-schedule.
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            Would you also like to hide {pendingPresets && pendingPresets.length > 1 ? 'them' : 'it'} from the Create/Edit Custom Workout menu?
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="flex items-center space-x-2 py-2">
-          <Checkbox id="dont-show" aria-label="Don't show again" checked={dontShowAgain} onCheckedChange={v => setDontShowAgain(!!v)} />
-          <label htmlFor="dont-show" className="text-sm">Don't show again</label>
-        </div>
-        <AlertDialogFooter className="gap-2">
-          <AlertDialogCancel onClick={() => setPendingPresets(null)}>Cancel</AlertDialogCancel>
-          <Button variant="outline" onClick={() => finalize(false)}>Keep Visible</Button>
-          <Button onClick={() => finalize(true)}>Also Hide</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    </>
   );
 }

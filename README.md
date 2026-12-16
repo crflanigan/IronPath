@@ -58,6 +58,7 @@ That's a deliberate design choice, not a missing feature. It means the app works
 ### 🗓️ Plan
 - **Your training days.** Pick the days you train; the others are rest days and never break your streak.
 - **Auto-scheduling** lays a rotation of workouts across those days, built from your own workouts, the built-in ones, or both. Or put any workout on any day.
+- **Hide the built-in workouts you don't use**, from the ⋮ beside each one. A hidden workout is never scheduled, and each comes back from Hidden at the end of the list.
 - **See what's in a workout** before you start it: "2 supersets · 5 exercises · cardio", and tap for the list.
 
 ### 📝 Log

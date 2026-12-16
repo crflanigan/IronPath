@@ -857,14 +857,23 @@ export const SUPERSET_EXAMPLE = "Superset Example";
 // '@/lib/workout-data' keep working.
 export { defaultWorkoutCycle };
 
-export function getWorkoutCycle(): string[] {
+/**
+ * The rotation as chosen, before any fallback: what Auto-Schedule has ticked,
+ * less the built-in workouts that are hidden.
+ *
+ * Hidden means "I don't use this one", so a hidden workout is never put on a
+ * day, whatever Auto-Schedule says. Its tick is kept, so showing it again puts
+ * it back in the rotation exactly where it was.
+ */
+function chosenRotation(hidden: Record<string, boolean>): string[] {
   const selected = localWorkoutStorage.getAutoScheduleWorkouts();
   const customTemplates = localWorkoutStorage.getCustomTemplatesSync();
 
-  const presets =
+  const presets = (
     selected.length === 0
       ? defaultWorkoutCycle
-      : defaultWorkoutCycle.filter(name => selected.includes(name));
+      : defaultWorkoutCycle.filter(name => selected.includes(name))
+  ).filter(name => !hidden[name]);
 
   const customs = customTemplates
     .filter(t =>
@@ -874,13 +883,31 @@ export function getWorkoutCycle(): string[] {
     )
     .map(t => t.name);
 
-  const cycle = [...presets, ...customs];
+  return [...presets, ...customs];
+}
+
+export function getWorkoutCycle(): string[] {
+  const hidden = localWorkoutStorage.getHiddenPresets();
+  const cycle = chosenRotation(hidden);
+  if (cycle.length > 0) return cycle;
 
   // Every selection can go stale — a template gets renamed or deleted and its
   // stored name no longer resolves. An empty cycle would make `dayIndex %
   // cycle.length` NaN and stamp `type: undefined` across the whole calendar,
-  // so fall back to the built-in rotation rather than emit a broken schedule.
-  return cycle.length > 0 ? cycle : defaultWorkoutCycle;
+  // so fall back to the built-in rotation rather than emit a broken schedule:
+  // the workouts still shown, or, if every one is hidden, all of them.
+  const shown = defaultWorkoutCycle.filter(name => !hidden[name]);
+  return shown.length > 0 ? shown : defaultWorkoutCycle;
+}
+
+/**
+ * Whether hiding this built-in workout would leave the rotation with nothing
+ * in it. Hiding it is refused then, the same as unticking the last workout in
+ * Auto-Schedule is: the calendar needs something to put on a day.
+ */
+export function hidingEmptiesRotation(name: string): boolean {
+  const hidden = { ...localWorkoutStorage.getHiddenPresets(), [name]: true };
+  return chosenRotation(hidden).length === 0;
 }
 
 const EPOCH_DAY = Date.UTC(1970, 0, 1) / 86400000;
