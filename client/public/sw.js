@@ -9,9 +9,10 @@
  *    a workout in progress.
  *
  * Those pull in opposite directions, so the strategy splits by request type:
- * navigations go to the network first (fresh HTML means fresh asset hashes, so
- * deploys land), and everything else is served cache-first (hashed bundles and
- * photos never change in place, so the cache is both correct and faster).
+ * opening the app is answered from the cache at once and checked against the
+ * network in the background, so a deploy lands on the next start; everything
+ * else is served cache-first (hashed bundles and photos never change in place,
+ * so the cache is both correct and faster).
  *
  * Deliberately absent: `skipWaiting()` during install, and any automatic
  * `location.reload()`. A worker that takes over mid-session can leave the
@@ -114,12 +115,13 @@ async function precacheBuildAssets(cache) {
   const shell = await cache.match(APP_SHELL, MATCH_OPTIONS);
   if (!shell) return;
 
-  const html = await shell.text();
-  const urls = Array.from(
-    html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g),
-    match => match[1]
-  );
+  const urls = assetsIn(await shell.text());
   await Promise.allSettled(urls.map(url => cache.add(url)));
+}
+
+/** The content-hashed bundles a page references, as paths. */
+function assetsIn(html) {
+  return Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), match => match[1]);
 }
 
 self.addEventListener('install', event => {
@@ -173,7 +175,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request));
+    event.respondWith(openApp(event));
     return;
   }
 
@@ -181,28 +183,77 @@ self.addEventListener('fetch', event => {
 });
 
 /**
- * Navigations: the network wins whenever it is reachable.
+ * Opening the app: the copy on the phone, at once; the network, for next time.
  *
- * This is what makes a deploy reachable at all. index.html references
- * content-hashed bundles, so serving it from cache pins the app to whichever
- * build happened to be installed first — precisely the bug this replaces.
+ * This used to go to the network first and wait for it, with no time limit,
+ * before showing anything. Fine on good signal and fine with none, since a
+ * dead network fails fast, but a weak one, a gym's usual, held a cold start
+ * on a black screen for as long as the page took to arrive: seconds. Measured
+ * with the page request held back three seconds, the app took 3.1s to appear;
+ * answered from here, it takes about 0.1s whatever the network is doing.
+ *
+ * The network is still asked every time, in the background, and the answer
+ * becomes the cached page for the next start (see keepAsShell). A deploy
+ * therefore lands one start later than it used to, but it still lands, which
+ * is what the network-first rule was protecting: a cache that is never
+ * refreshed pins the app to whichever build was installed first.
  */
-async function networkFirst(request) {
+async function openApp(event) {
   const cache = await caches.open(CACHE_NAME);
+  const cached =
+    (await cache.match(APP_SHELL, MATCH_OPTIONS)) ||
+    (await cache.match('/', MATCH_OPTIONS));
+
+  const network = fetch(event.request);
+  // Registered before anything reads the response, so the copy is taken
+  // before the page is handed the body.
+  const refresh = network.then(response => keepAsShell(cache, response.clone())).catch(() => {});
+  event.waitUntil(refresh);
+
+  if (cached) return cached;
+
+  // Nothing cached yet (a first visit, or storage cleared): the network is
+  // all there is.
   try {
-    const response = await fetch(request);
-    if (response && response.ok) {
-      // Every route resolves to the same document, so keep one copy under the
-      // shell key rather than one per URL the user happens to visit.
-      cache.put(APP_SHELL, response.clone());
-    }
-    return response;
+    return await network;
   } catch {
-    return (
-      (await cache.match(APP_SHELL, MATCH_OPTIONS)) ||
-      (await cache.match('/', MATCH_OPTIONS)) ||
-      Response.error()
-    );
+    return Response.error();
+  }
+}
+
+/**
+ * Keep a freshly fetched page as the one the next start opens.
+ *
+ * Only once every bundle it references is cached too: a page whose scripts
+ * are not on the phone cannot start without signal, and the next start may
+ * have none. If any of them cannot be fetched, the current page stays, and the
+ * next start tries again.
+ *
+ * Every route is the same document, so it is kept once, under the shell key.
+ * Bundles that neither this page nor the one it replaces refer to are then
+ * deleted, so the cache does not grow by a build with every deploy. The page
+ * being replaced keeps its bundles because it may be the one still running.
+ */
+async function keepAsShell(cache, response) {
+  if (!response || !response.ok || response.type !== 'basic') return;
+
+  const html = await response.clone().text();
+  const needed = assetsIn(html);
+  const missing = [];
+  for (const url of needed) {
+    if (!(await cache.match(url, MATCH_OPTIONS))) missing.push(url);
+  }
+  // All or nothing: addAll stores none of them if any one fails.
+  await cache.addAll(missing);
+
+  const previous = await cache.match(APP_SHELL, MATCH_OPTIONS);
+  const keep = new Set(needed.concat(previous ? assetsIn(await previous.text()) : []));
+
+  await cache.put(APP_SHELL, response);
+
+  for (const request of await cache.keys()) {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith('/assets/') && !keep.has(path)) await cache.delete(request);
   }
 }
 
