@@ -588,6 +588,11 @@ export class LocalWorkoutStorage {
     this.safeSetItem(STORAGE_KEYS.HIDDEN_PRESETS, JSON.stringify(presets));
   }
 
+  /**
+   * Answers to "also hide it?" with "Don't show again" ticked. Auto-Schedule
+   * no longer asks (hiding moved to the workout list), so nothing reads this;
+   * it is kept so backups that carry it still restore, and are written whole.
+   */
   getPresetPromptPrefs(): Record<string, boolean> {
     try {
       const stored = this.safeGetItem(STORAGE_KEYS.PRESET_PROMPTS);

@@ -86,8 +86,8 @@ export const BUILDER_STEPS: ModalTourStep[] = [
 export const TEMPLATE_STEPS: ModalTourStep[] = [
   {
     target: 'create-custom',
-    title: 'Start from a preset, or from scratch',
-    body: 'The list above holds ready-made workouts you can drop onto any day. Create Custom Workout builds your own instead, choosing exercises yourself.',
+    title: 'Start from a built-in workout, or from scratch',
+    body: 'The list above holds ready-made workouts you can drop onto any day. The ⋮ beside one copies it to make your own, or hides it if you never use it. Create Custom Workout builds your own from scratch.',
   },
 ];
 

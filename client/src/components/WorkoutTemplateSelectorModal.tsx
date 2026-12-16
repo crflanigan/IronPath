@@ -24,8 +24,8 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
-import { Dumbbell, HeartPulse, MoreVertical, Plus } from 'lucide-react';
-import { SUPERSET_EXAMPLE, workoutTemplates } from '@/lib/workout-data';
+import { ChevronDown, Dumbbell, HeartPulse, MoreVertical, Plus } from 'lucide-react';
+import { SUPERSET_EXAMPLE, hidingEmptiesRotation, workoutTemplates } from '@/lib/workout-data';
 import { supersetCount } from '@/lib/supersets';
 import type { Exercise } from '@shared/schema';
 import { useViewStack } from './view-stack-provider';
@@ -142,6 +142,15 @@ interface WorkoutTemplateSelectorModalProps {
 export function WorkoutTemplateSelectorModal({ open, customTemplates, onClose, onSelectTemplate, onCreateCustom, onClonePreset, onDeleteTemplate, onEditTemplate }: WorkoutTemplateSelectorModalProps) {
   const { pushView } = useViewStack();
   const [hiddenPresets, setHiddenPresets] = useState<Record<string, boolean>>({});
+  const [showHidden, setShowHidden] = useState(false);
+  /**
+   * What the last Hide did, said inside this dialog rather than as a toast:
+   * a modal dialog makes everything outside it inert, so a toast's Undo could
+   * be seen but not tapped, and was hidden from screen readers.
+   */
+  const [notice, setNotice] = useState<
+    { name: string; undo: Record<string, boolean> } | { name: string; blocked: true } | null
+  >(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   // Read once per mount; finishing writes the flag and re-reading would tear
   // the panel down mid-transition.
@@ -150,8 +159,40 @@ export function WorkoutTemplateSelectorModal({ open, customTemplates, onClose, o
   useEffect(() => {
     if (open) {
       setHiddenPresets(localWorkoutStorage.getHiddenPresets());
+      setShowHidden(false);
+      setNotice(null);
     }
   }, [open]);
+
+  const saveHidden = (next: Record<string, boolean>) => {
+    localWorkoutStorage.saveHiddenPresets(next);
+    setHiddenPresets(next);
+  };
+
+  /**
+   * Hiding a built-in workout you don't use.
+   *
+   * This used to be reachable only by unticking it in Auto-Schedule and
+   * answering a second question on Save. It is here now, beside Clone, where
+   * the workout is. Hidden also means never scheduled (see getWorkoutCycle),
+   * which the notice says, with an Undo.
+   */
+  const hide = (name: string) => {
+    if (hidingEmptiesRotation(name)) {
+      setNotice({ name, blocked: true });
+      return;
+    }
+    const before = localWorkoutStorage.getHiddenPresets();
+    saveHidden({ ...before, [name]: true });
+    setNotice({ name, undo: before });
+  };
+
+  const show = (name: string) => {
+    const next = { ...localWorkoutStorage.getHiddenPresets() };
+    delete next[name];
+    saveHidden(next);
+    setNotice(null);
+  };
   // Chest Day was retired in December 2026: it was nearly Chest & Triceps.
   // The superset example comes last. It is here to be picked or cloned, and
   // is never put on a day by the rotation.
@@ -165,6 +206,7 @@ export function WorkoutTemplateSelectorModal({ open, customTemplates, onClose, o
     SUPERSET_EXAMPLE,
   ];
   const visiblePresets = presetList.filter(name => !hiddenPresets[name]);
+  const hiddenList = presetList.filter(name => hiddenPresets[name]);
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
       onClose();
@@ -194,7 +236,44 @@ export function WorkoutTemplateSelectorModal({ open, customTemplates, onClose, o
             Choose a template to pre-fill your workout details.
           </DialogDescription>
         </DialogHeader>
+        {notice && (
+          <div
+            role="status"
+            data-testid="hide-notice"
+            // Pinned to the top of the scrolling list, so it is in view
+            // wherever the list is scrolled to. -top-6 cancels the padding.
+            className="sticky -top-6 z-10 -mx-2 flex items-center gap-3 rounded-xl border border-gray-200/80 bg-white/95 px-3 py-2.5 shadow-float backdrop-blur-xl dark:border-white/10 dark:bg-gray-800/95"
+          >
+            <p className="min-w-0 flex-1 text-sm leading-snug text-gray-600 dark:text-gray-300">
+              {'blocked' in notice ? (
+                <>
+                  <span className="font-semibold text-gray-900 dark:text-white">{notice.name} can't be hidden.</span>{' '}
+                  It's the only workout left in your rotation. Add another in Auto-Schedule first.
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-gray-900 dark:text-white">{notice.name} hidden.</span>{' '}
+                  It won't be scheduled. Find it under Hidden, below.
+                </>
+              )}
+            </p>
+            {'undo' in notice && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="tap-target h-9 shrink-0 rounded-full px-4"
+                onClick={() => {
+                  saveHidden(notice.undo);
+                  setNotice(null);
+                }}
+              >
+                Undo
+              </Button>
+            )}
+          </div>
+        )}
         <div className="flex flex-col space-y-2">
+          {visiblePresets.length > 0 && <div className="eyebrow px-1">Built-in</div>}
           {visiblePresets.map(name => (
             <div key={name} className="flex items-center space-x-1">
               <TemplateRow
@@ -210,6 +289,9 @@ export function WorkoutTemplateSelectorModal({ open, customTemplates, onClose, o
                   }}
                 >
                   Clone as custom
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => hide(name)}>
+                  Hide workout
                 </DropdownMenuItem>
               </RowOptions>
             </div>
@@ -288,6 +370,47 @@ export function WorkoutTemplateSelectorModal({ open, customTemplates, onClose, o
                 </div>
               ))}
             </div>
+          )}
+
+          {/*
+            * Hidden built-in workouts, out of the way but not out of reach:
+            * folded to one line until wanted, and each brought back on its own.
+            * This replaced a Settings row that showed every one of them again
+            * at a single tap, with no confirmation.
+            */}
+          {hiddenList.length > 0 && (
+            <section aria-label="Hidden workouts" className="pt-4">
+              <button
+                type="button"
+                aria-expanded={showHidden}
+                onClick={() => setShowHidden(v => !v)}
+                className="eyebrow flex min-h-11 w-full items-center gap-1.5 px-1 text-left"
+              >
+                Hidden · {hiddenList.length}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${showHidden ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {showHidden && (
+                <ul className="space-y-1">
+                  {hiddenList.map(name => (
+                    <li key={name} className="flex min-h-11 items-center gap-3 px-1">
+                      <span className="min-w-0 flex-1 truncate text-sm text-gray-500 dark:text-gray-400">{name}</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Show ${name}`}
+                        className="tap-target h-9 rounded-full px-4"
+                        onClick={() => show(name)}
+                      >
+                        Show
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
 
         </div>

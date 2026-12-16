@@ -34,7 +34,7 @@ test('the picker explains itself before the builder is even open', async ({ page
 
   const tour = page.getByTestId('modal-tour');
   await expect(tour).toBeVisible();
-  await expect(tour.getByRole('heading', { name: 'Start from a preset, or from scratch' })).toBeVisible();
+  await expect(tour.getByRole('heading', { name: 'Start from a built-in workout, or from scratch' })).toBeVisible();
   // A single step should not be labelled "Step 1 of 1".
   await expect(tour.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
 
