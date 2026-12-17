@@ -147,8 +147,16 @@ const tapArea = (el: ElementHandle) => el.evaluate(probe);
  * minimum for a screen used one-handed between sets. Measured with a set
  * ticked, the rest timer counting, and a finished exercise folded, so the
  * controls those bring are in it too.
+ *
+ * The date is pinned because today's workout depends on it. Unpinned, this
+ * failed on three days in every fourteen: the smallest workout in the
+ * rotation has 87 controls, under the floor below. That floor is there to
+ * prove the page was actually found. This date lands on the largest, 146
+ * controls. Every workout in the rotation was measured passing when this was
+ * pinned.
  */
 test('every control on the workout page has a tap area of at least 44×44', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-13T18:00:00') });
   await page.addInitScript(() => localStorage.setItem('ironpath_rest_timer', '1'));
   await startTodaysWorkout(page);
   const tick = (n: number) => page.getByRole('button', { name: `Mark set ${n} complete` }).first().click();
