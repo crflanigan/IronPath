@@ -2,13 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { readFileSync } from "fs";
-import { fileURLToPath } from "url";
 
-// Node <20 does not include import.meta.dirname. Compute it manually for
-// backward compatibility.
-const DIRNAME = typeof import.meta.dirname !== "undefined"
-  ? import.meta.dirname
-  : path.dirname(fileURLToPath(import.meta.url));
+const DIRNAME = import.meta.dirname;
 
 // The version the app displays comes from package.json, substituted at build
 // time. It used to be typed into the Settings dialog by hand, which is how the
@@ -52,6 +47,11 @@ export default defineConfig({
     // ✅ Output goes directly to dist/ — no nested /public
     outDir: path.resolve(DIRNAME, "dist"),
     emptyOutDir: true,
+    // Vite 5's defaults, kept on purpose. Each major since has raised its
+    // default floor, and here that is a decision about people: an iPhone that
+    // stops at iOS 15 would open the app to a blank screen after an update to
+    // the build tools.
+    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
   },
   server: {
     fs: {

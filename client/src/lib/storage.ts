@@ -4,6 +4,7 @@ import { z } from "zod";
 import { toast } from '@/hooks/use-toast';
 import { presetCycleNames } from '@/lib/workout-cycle';
 import type { PersonalBestReset } from '@/lib/personal-best';
+import { requestPersistentStorage } from '@/lib/durability';
 
 export interface CustomWorkoutTemplate {
   id: number;
@@ -28,6 +29,18 @@ const STORAGE_KEYS = {
   PERSONAL_BEST_RESETS: 'ironpath_personal_best_resets',
   EXERCISE_NOTES: 'ironpath_exercise_notes'
 } as const;
+
+/**
+ * Switches kept as plain strings by other modules (`workout-prefs.ts` and the
+ * theme). Listed so a backup really does hold "every setting", as Settings
+ * says it does; they used to be left out.
+ */
+const SETTING_KEYS = [
+  'theme',
+  'ironpath_rest_timer',
+  'ironpath_rest_timer_sound',
+  'ironpath_keep_screen_on',
+] as const;
 
 /**
  * An exercise the user added themselves.
@@ -144,7 +157,9 @@ const exerciseHistorySchema = z.record(
 const backupSchema = z.object({
   version: z.number().optional(),
   exportedAt: z.string().optional(),
-  workouts: z.array(storedWorkoutSchema),
+  // Checked one at a time in `importData`, the way the read path does it, so
+  // one unreadable workout cannot veto restoring all the others.
+  workouts: z.array(z.unknown()),
   preferences: storedPreferencesSchema,
   customTemplates: z.array(customTemplateSchema).optional(),
   exerciseHistory: exerciseHistorySchema.optional(),
@@ -154,6 +169,16 @@ const backupSchema = z.object({
   presetPrompts: z.record(z.string(), z.boolean()).optional(),
   streakDays: z.array(z.number().int().min(0).max(6)).optional(),
   customExercises: z.array(customExerciseSchema).optional(),
+  personalBestResets: z
+    .array(
+      z.object({
+        machine: z.string(),
+        resetOn: z.string(),
+        manual: z.object({ weight: z.number(), reps: z.number() }).optional(),
+      })
+    )
+    .optional(),
+  settings: z.record(z.string(), z.string()).optional(),
   quarantined: z
     .array(
       z.object({
@@ -181,6 +206,8 @@ export interface IronPathBackup {
   streakDays: number[];
   quarantined: QuarantinedWorkout[];
   customExercises: CustomExercise[];
+  personalBestResets: PersonalBestReset[];
+  settings: Record<string, string>;
 }
 
 /**
@@ -215,24 +242,47 @@ export class ConcurrentEditError extends Error {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Drop null fields: for the optional fields of a set, null and absent mean the same. */
+function withoutNulls(value: unknown): unknown {
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== null));
+}
+
 export class LocalWorkoutStorage {
   private storageLimit = 5 * 1024 * 1024; // 5MB approximate
   private warningThreshold = 0.8;
   private warned = false;
+  /**
+   * Values the browser refused to store, by key.
+   *
+   * Only those. One refused write used to switch *every* read over to memory,
+   * where nothing else had been put: failing to save a one-line note emptied
+   * the calendar, the history and the custom workouts until the app was
+   * reloaded, and whatever was logged meanwhile was written over nothing and
+   * then lost. Now each key falls back on its own, and goes back to disk on
+   * its next successful write.
+   */
   private memoryStore: Record<string, string> = {};
-  private storageFailed = false;
+  private failureReported = false;
   private cleaningUp = false;
 
+  /** Whether anything is being held in memory because it could not be stored. */
+  private get storageFailed(): boolean {
+    return Object.keys(this.memoryStore).length > 0;
+  }
+
   private safeGetItem(key: string): string | null {
-    if (typeof localStorage === 'undefined' || this.storageFailed) {
-      return this.memoryStore[key] ?? null;
-    }
+    if (key in this.memoryStore) return this.memoryStore[key];
     try {
       return localStorage.getItem(key);
     } catch (err) {
+      // "Block all cookies" makes even touching `localStorage` throw.
       console.error('localStorage getItem failed', err);
-      this.storageFailed = true;
-      return this.memoryStore[key] ?? null;
+      return null;
     }
   }
 
@@ -249,45 +299,41 @@ export class LocalWorkoutStorage {
    * wrong was not saying so.
    */
   private safeSetItem(key: string, value: string): boolean {
-    if (typeof localStorage === 'undefined' || this.storageFailed) {
-      this.memoryStore[key] = value;
-      return false;
-    }
     try {
       localStorage.setItem(key, value);
-      this.checkQuota();
-      return true;
     } catch (err) {
       console.error('localStorage setItem failed', err);
-      this.storageFailed = true;
       this.memoryStore[key] = value;
       this.handleStorageError(err);
-      return false;
+      // Making room may have let it through after all.
+      return !(key in this.memoryStore);
     }
+    delete this.memoryStore[key];
+    if (!this.storageFailed) this.failureReported = false;
+    this.checkQuota();
+    return true;
   }
 
   private safeRemoveItem(key: string): void {
-    if (typeof localStorage === 'undefined' || this.storageFailed) {
-      delete this.memoryStore[key];
-      return;
-    }
+    delete this.memoryStore[key];
     try {
       localStorage.removeItem(key);
     } catch (err) {
       console.error('localStorage removeItem failed', err);
-      delete this.memoryStore[key];
-      this.storageFailed = true;
       this.handleStorageError(err);
     }
   }
 
   private computeUsage(): number {
+    let keys: string[] = [];
+    try {
+      keys = Object.keys(localStorage);
+    } catch {
+      // No storage at all: only what is in memory counts.
+    }
     let total = 0;
-    const source = this.storageFailed ? this.memoryStore : localStorage;
-    const keys = this.storageFailed ? Object.keys(source) : Object.keys(source);
-    for (const key of keys) {
-      const value = this.storageFailed ? source[key] : (source as Storage).getItem(key) || '';
-      total += key.length + (value?.length || 0);
+    for (const key of Array.from(new Set([...keys, ...Object.keys(this.memoryStore)]))) {
+      total += key.length + (this.safeGetItem(key)?.length ?? 0);
     }
     return total;
   }
@@ -312,20 +358,39 @@ export class LocalWorkoutStorage {
       (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
     if (isQuota) {
       const removed = this.cleanupOldWorkouts();
+      if (removed > 0) this.retryHeldWrites();
+      if (removed === 0 && this.failureReported) return;
+      this.failureReported = true;
       toast({
         title: 'Storage full',
         description:
           removed > 0
             ? 'Older workout data was removed to free space.'
-            : 'Browser storage is full, but your workout history is not the cause. Nothing was removed.',
+            : 'Your latest changes are only kept until the app closes. Nothing was deleted. ' +
+              'Export a backup from Settings now.',
         variant: 'destructive',
       });
     } else {
+      // Once is enough: autosave would otherwise repeat this every two seconds.
+      if (this.failureReported) return;
+      this.failureReported = true;
       toast({
         title: 'Storage error',
         description: 'Unable to access browser storage. Working in memory only.',
         variant: 'destructive',
       });
+    }
+  }
+
+  /** Store what is being held in memory, now that there is room for it. */
+  private retryHeldWrites(): void {
+    for (const [key, value] of Object.entries(this.memoryStore)) {
+      try {
+        localStorage.setItem(key, value);
+        delete this.memoryStore[key];
+      } catch {
+        // Still no room. It stays in memory, and the next save tries again.
+      }
     }
   }
 
@@ -401,30 +466,67 @@ export class LocalWorkoutStorage {
   }
 
   /**
-   * Fill in fields that postdate a stored record, so an older workout is not
-   * rejected for lacking something that did not exist when it was written.
+   * Make a stored record readable where the fix is certain, so a workout is
+   * not set aside over something that does not matter.
    *
-   * `equipment` became required on the exercise schema after these records
-   * were saved. Nothing reads it back off a stored workout — it drives the
-   * builder's filter, which works from the exercise library — so the neutral
-   * value keeps the record intact without inventing a fact about it.
+   * - `equipment` became required after some records were saved. Nothing reads
+   *   it back off a stored workout, so the neutral value invents nothing.
+   * - A number typed as "." became NaN, which JSON stores as null, and null is
+   *   not a number. One stray dot in a core exercise's reps took the whole
+   *   workout off the calendar. Null here means the field was left empty.
+   * - Ticking cardio on a workout saved without any stored a tick and no type.
    */
   private repairStoredWorkout(candidate: unknown): unknown {
-    if (!candidate || typeof candidate !== 'object') return candidate;
+    if (!isRecord(candidate) || !Array.isArray(candidate.exercises)) return candidate;
 
-    const record = candidate as { exercises?: unknown; abs?: unknown };
-    if (!Array.isArray(record.exercises)) return candidate;
-
+    const { cardio } = candidate;
     return {
-      ...record,
-      abs: Array.isArray(record.abs) ? record.abs : [],
-      exercises: record.exercises.map(exercise => {
-        if (!exercise || typeof exercise !== 'object') return exercise;
-        const withEquipment = exercise as { equipment?: unknown };
-        if (withEquipment.equipment) return exercise;
-        return { ...withEquipment, equipment: 'both' };
+      ...candidate,
+      abs: Array.isArray(candidate.abs) ? candidate.abs.map(withoutNulls) : [],
+      cardio: isRecord(cardio) && !cardio.type ? { ...cardio, type: 'Treadmill' } : cardio,
+      exercises: candidate.exercises.map((exercise: unknown) => {
+        if (!isRecord(exercise)) return exercise;
+        return {
+          ...exercise,
+          equipment: exercise.equipment || 'both',
+          sets: Array.isArray(exercise.sets) ? exercise.sets.map(withoutNulls) : exercise.sets,
+        };
       }),
     };
+  }
+
+  /**
+   * Put back workouts that were set aside but can be read now.
+   *
+   * A record is set aside when this version cannot read it, and a later
+   * version may. Without this, the fix for whatever set it aside would help
+   * new workouts only, and the ones already lost would stay lost.
+   *
+   * A day holds one workout, so a day that has another by now keeps it, and
+   * the older record stays set aside.
+   */
+  recoverSetAsideWorkouts(): number {
+    const setAside = this.getQuarantinedWorkouts();
+    if (setAside.length === 0) return 0;
+
+    const workouts = this.getWorkouts();
+    const recovered: Workout[] = [];
+    const remaining = setAside.filter(entry => {
+      const result = this.readWorkout(entry.record);
+      if (!('workout' in result)) return true;
+      const { workout } = result;
+      const known = [...workouts, ...recovered];
+      // Repaired on the way in already, so this copy is no longer needed.
+      if (known.some(w => w.id === workout.id && w.date === workout.date)) return false;
+      if (known.some(w => w.id === workout.id || w.date === workout.date)) return true;
+      recovered.push(workout);
+      return false;
+    });
+
+    if (remaining.length === setAside.length) return 0;
+    if (recovered.length > 0 && !this.saveWorkouts([...workouts, ...recovered])) return 0;
+    this.safeSetItem(STORAGE_KEYS.QUARANTINE, JSON.stringify(remaining));
+    return recovered.length;
   }
 
   getQuarantinedWorkouts(): QuarantinedWorkout[] {
@@ -437,57 +539,73 @@ export class LocalWorkoutStorage {
     }
   }
 
-  /** Append newly-rejected records, ignoring ones already set aside. */
-  private quarantineWorkouts(records: QuarantinedWorkout[]): void {
+  /** Append newly-rejected records, ignoring ones already set aside. Returns how many were new. */
+  private quarantineWorkouts(records: QuarantinedWorkout[]): number {
     const existing = this.getQuarantinedWorkouts();
     const seen = new Set(existing.map(entry => JSON.stringify(entry.record)));
     const additions = records.filter(entry => !seen.has(JSON.stringify(entry.record)));
 
     // Reads happen constantly; only write when something is actually new.
-    if (additions.length === 0) return;
+    if (additions.length === 0) return 0;
 
     const merged = [...existing, ...additions].slice(-QUARANTINE_LIMIT);
     this.safeSetItem(STORAGE_KEYS.QUARANTINE, JSON.stringify(merged));
+    return additions.length;
   }
 
   /**
-   * Read the stored workouts.
+   * Parse a stored value, setting it aside if it is not JSON at all.
    *
-   * Anything that fails validation is set aside rather than dropped. This used
-   * to `continue` past a bad record, and since the next write persists
-   * whatever this returned, the record was then gone for good — no error, no
-   * trace. One required field added to the schema was enough to erase history.
+   * Returning an empty list for damaged text is only safe if nothing writes
+   * afterwards, and something always does: the next workout saved replaced the
+   * whole unreadable history with itself. The text is now kept in the
+   * quarantine, which every backup carries, so it can still be recovered.
    */
-  private getWorkouts(): Workout[] {
-    const stored = this.safeGetItem(STORAGE_KEYS.WORKOUTS);
-    let parsed: unknown;
+  private parseStored(key: string): unknown {
+    const stored = this.safeGetItem(key);
+    if (!stored) return undefined;
     try {
-      parsed = stored ? JSON.parse(stored) : [];
+      return JSON.parse(stored);
     } catch (err) {
-      console.error('Failed to parse workouts', err);
-      return [];
+      console.error(`Failed to parse ${key}`, err);
+      const added = this.quarantineWorkouts([
+        { quarantinedAt: new Date().toISOString(), reason: `${key} is not readable`, record: stored },
+      ]);
+      if (added > 0) {
+        toast({
+          title: 'Some saved data could not be read',
+          description: 'It was set aside, not deleted. Export a backup from Settings to keep a copy.',
+          variant: 'destructive',
+        });
+      }
+      return undefined;
     }
+  }
 
-    if (!Array.isArray(parsed)) return [];
-
-    const workouts: Workout[] = [];
-    const rejected: QuarantinedWorkout[] = [];
-
-    for (const candidate of parsed) {
-      const validated = storedWorkoutSchema.safeParse(this.repairStoredWorkout(candidate));
-      if (!validated.success) {
-        rejected.push({
+  /**
+   * Check one stored or imported workout, repairing what can be repaired.
+   *
+   * Shared by the read path and restore. Restore used to skip the repair, so
+   * the app could read an old workout off the phone but not out of its own
+   * backup file.
+   */
+  private readWorkout(candidate: unknown): { workout: Workout } | { rejected: QuarantinedWorkout } {
+    const validated = storedWorkoutSchema.safeParse(this.repairStoredWorkout(candidate));
+    if (!validated.success) {
+      return {
+        rejected: {
           quarantinedAt: new Date().toISOString(),
           reason: validated.error.issues
             .map(issue => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
             .join('; '),
           record: candidate,
-        });
-        continue;
-      }
+        },
+      };
+    }
 
-      const workout = validated.data;
-      workouts.push({
+    const workout = validated.data;
+    return {
+      workout: {
         ...workout,
         completed: Boolean(workout.completed),
         duration: workout.duration ?? null,
@@ -506,7 +624,28 @@ export class LocalWorkoutStorage {
          * record heals on its first write and is protected from then on.
          */
         updatedAt: workout.updatedAt ?? null,
-      } as Workout);
+      } as Workout,
+    };
+  }
+
+  /**
+   * Read the stored workouts.
+   *
+   * Anything that fails validation is set aside rather than dropped. This used
+   * to `continue` past a bad record, and since the next write persists
+   * whatever this returned, the record was then gone for good — no error, no
+   * trace. One required field added to the schema was enough to erase history.
+   */
+  private getWorkouts(): Workout[] {
+    const parsed = this.parseStored(STORAGE_KEYS.WORKOUTS);
+    if (!Array.isArray(parsed)) return [];
+
+    const workouts: Workout[] = [];
+    const rejected: QuarantinedWorkout[] = [];
+    for (const candidate of parsed) {
+      const result = this.readWorkout(candidate);
+      if ('workout' in result) workouts.push(result.workout);
+      else rejected.push(result.rejected);
     }
 
     if (rejected.length > 0) {
@@ -522,13 +661,10 @@ export class LocalWorkoutStorage {
   }
 
   private getExerciseHistory(): Record<string, ExerciseHistoryEntry> {
-    const stored = this.safeGetItem(STORAGE_KEYS.EXERCISE_HISTORY);
-    try {
-      return stored ? JSON.parse(stored) : {};
-    } catch (err) {
-      console.error('Failed to parse exercise history', err);
-      return {};
-    }
+    const parsed = this.parseStored(STORAGE_KEYS.EXERCISE_HISTORY);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, ExerciseHistoryEntry>)
+      : {};
   }
 
   private saveExerciseHistory(history: Record<string, ExerciseHistoryEntry>): void {
@@ -536,14 +672,7 @@ export class LocalWorkoutStorage {
   }
 
   private getCustomTemplatesInternal(): CustomWorkoutTemplate[] {
-    const stored = this.safeGetItem(STORAGE_KEYS.CUSTOM_TEMPLATES);
-    let parsed: unknown;
-    try {
-      parsed = stored ? JSON.parse(stored) : [];
-    } catch (err) {
-      console.error('Failed to parse custom templates', err);
-      return [];
-    }
+    const parsed = this.parseStored(STORAGE_KEYS.CUSTOM_TEMPLATES);
     const templates = Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     return templates.map((t: CustomWorkoutTemplate) => ({
       includeInAutoSchedule: false,
@@ -723,8 +852,16 @@ export class LocalWorkoutStorage {
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  async createWorkout(workout: InsertWorkout): Promise<Workout> {
-    const workouts = this.getWorkouts();
+  /**
+   * `replaceId` is the workout this one takes the place of. Both changes go in
+   * one write: deleting the old one first and then saving the new one left a
+   * moment where a refused write, or the app being closed, lost both.
+   */
+  async createWorkout(
+    workout: InsertWorkout,
+    { replaceId }: { replaceId?: number } = {},
+  ): Promise<Workout> {
+    const workouts = this.getWorkouts().filter(w => w.id !== replaceId);
     const id = this.getCurrentId();
     const now = new Date();
     
@@ -739,7 +876,10 @@ export class LocalWorkoutStorage {
     workouts.push(newWorkout);
     this.saveWorkouts(workouts);
     this.setCurrentId(id + 1);
-    
+
+    // There is now something worth keeping, and this runs from a tap.
+    void requestPersistentStorage();
+
     return newWorkout;
   }
 
@@ -1060,31 +1200,51 @@ export class LocalWorkoutStorage {
       presetPrompts: this.getPresetPromptPrefs(),
       streakDays: this.getStreakDays(),
       quarantined: this.getQuarantinedWorkouts(),
-      customExercises: this.getCustomExercises()
+      customExercises: this.getCustomExercises(),
+      personalBestResets: this.getPersonalBestResets(),
+      settings: Object.fromEntries(
+        SETTING_KEYS.flatMap(key => {
+          const value = this.safeGetItem(key);
+          return value === null ? [] : [[key, value]];
+        }),
+      ),
     };
   }
 
   /**
    * Replace this install's data with the contents of a backup.
    *
-   * Throws if the payload does not validate, before writing anything — a bad
-   * file must not leave storage half-replaced. Every field beyond workouts and
-   * preferences is optional, so a file produced by an older build still
-   * restores; anything it omits is simply left as-is.
+   * Three promises, each of which this used to break:
+   *
+   * - An old file still restores. Workouts get the same repair as on the read
+   *   path, and every field beyond workouts and preferences is optional.
+   *   Anything a file omits is left as it is.
+   * - One bad record does not veto the rest. It is set aside, and everything
+   *   else restores.
+   * - A restore that cannot be stored changes nothing, and says so. It used to
+   *   land in memory: "Backup restored", a reload, and an empty app.
    */
-  async importData(data: unknown): Promise<void> {
+  async importData(data: unknown): Promise<{ restored: number; setAside: number }> {
     const backup = backupSchema.parse(data);
 
-    const workouts = backup.workouts.map((workout) => ({
-      ...workout,
-      completed: Boolean(workout.completed),
-      duration: workout.duration ?? null,
-      cardio: workout.cardio ?? undefined,
-      createdAt: workout.createdAt ?? new Date(),
-      updatedAt: workout.updatedAt ?? new Date(),
-    })) as Workout[];
+    const workouts: Workout[] = [];
+    const rejected: QuarantinedWorkout[] = [];
+    for (const candidate of backup.workouts) {
+      const result = this.readWorkout(candidate);
+      if ('workout' in result) {
+        workouts.push({ ...result.workout, updatedAt: result.workout.updatedAt ?? new Date() });
+      } else {
+        rejected.push(result.rejected);
+      }
+    }
 
-    const normalizedPreferences: UserPreferences = {
+    // Workouts in the file and not one of them readable: that is the wrong
+    // file, not a backup with a few bad records.
+    if (backup.workouts.length > 0 && workouts.length === 0) {
+      throw new Error('No workout in this file could be read.');
+    }
+
+    const preferences: UserPreferences = {
       id: backup.preferences.id ?? 1,
       darkMode: backup.preferences.darkMode ?? false,
       autoIncrement: backup.preferences.autoIncrement ?? false,
@@ -1092,50 +1252,79 @@ export class LocalWorkoutStorage {
       updatedAt: backup.preferences.updatedAt ?? new Date(),
     };
 
-    // Validation is complete by this point, so the writes below cannot leave a
-    // partially-restored store behind.
-    this.saveWorkouts(workouts);
-    this.safeSetItem(STORAGE_KEYS.PREFERENCES, JSON.stringify(normalizedPreferences));
-
-    if (backup.customTemplates) {
-      this.saveCustomTemplates(
-        backup.customTemplates.map((template) => ({
-          ...template,
-          abs: template.abs ?? [],
-          includeInAutoSchedule: template.includeInAutoSchedule ?? false,
-        }))
-      );
-    }
-    if (backup.exerciseHistory) {
-      this.saveExerciseHistory(backup.exerciseHistory);
-    }
-    if (backup.exerciseNotes) {
-      this.safeSetItem(STORAGE_KEYS.EXERCISE_NOTES, JSON.stringify(backup.exerciseNotes));
-    }
-    if (backup.autoScheduleWorkouts) {
-      this.saveAutoScheduleWorkouts(backup.autoScheduleWorkouts);
-    }
-    if (backup.hiddenPresets) {
-      this.saveHiddenPresets(backup.hiddenPresets);
-    }
-    if (backup.presetPrompts) {
-      this.savePresetPromptPrefs(backup.presetPrompts);
-    }
-    if (backup.streakDays) {
-      this.saveStreakDays(backup.streakDays);
-    }
+    const next = new Map<string, string>();
+    const put = (key: string, value: unknown) => {
+      if (value !== undefined) next.set(key, JSON.stringify(value));
+    };
+    put(STORAGE_KEYS.WORKOUTS, workouts);
+    put(STORAGE_KEYS.PREFERENCES, preferences);
+    put(
+      STORAGE_KEYS.CUSTOM_TEMPLATES,
+      backup.customTemplates?.map(template => ({
+        ...template,
+        abs: template.abs ?? [],
+        includeInAutoSchedule: template.includeInAutoSchedule ?? false,
+      })),
+    );
+    put(STORAGE_KEYS.EXERCISE_HISTORY, backup.exerciseHistory);
+    put(STORAGE_KEYS.EXERCISE_NOTES, backup.exerciseNotes);
+    put(STORAGE_KEYS.AUTO_SCHEDULE_WORKOUTS, backup.autoScheduleWorkouts);
+    put(STORAGE_KEYS.HIDDEN_PRESETS, backup.hiddenPresets);
+    put(STORAGE_KEYS.PRESET_PROMPTS, backup.presetPrompts);
+    put(STORAGE_KEYS.STREAK_DAYS, backup.streakDays);
+    put(STORAGE_KEYS.CUSTOM_EXERCISES, backup.customExercises);
+    put(STORAGE_KEYS.PERSONAL_BEST_RESETS, backup.personalBestResets);
     // Carried across so a record set aside on the old device is still
     // recoverable on the new one rather than quietly disappearing in transit.
-    if (backup.customExercises) {
-      this.saveCustomExercises(backup.customExercises as CustomExercise[]);
+    if (backup.quarantined || rejected.length > 0) {
+      put(
+        STORAGE_KEYS.QUARANTINE,
+        [...(backup.quarantined ?? []), ...rejected].slice(-QUARANTINE_LIMIT),
+      );
     }
-    if (backup.quarantined) {
-      this.safeSetItem(STORAGE_KEYS.QUARANTINE, JSON.stringify(backup.quarantined));
+    // Only the switches this app knows: a file does not get to write any key
+    // it likes.
+    for (const key of SETTING_KEYS) {
+      const value = backup.settings?.[key];
+      if (value !== undefined) next.set(key, value);
     }
+    // Past every id in the file, so the next workout cannot collide with one.
+    next.set(STORAGE_KEYS.CURRENT_ID, String(Math.max(...workouts.map(w => w.id), 0) + 1));
 
-    // Update current ID to prevent conflicts
-    const maxId = Math.max(...workouts.map(w => w.id), 0);
-    this.setCurrentId(maxId + 1);
+    this.writeAll(next);
+    return { restored: workouts.length, setAside: rejected.length };
+  }
+
+  /**
+   * Store every value, or none of them.
+   *
+   * Values that shrink go first, to make room for the ones that grow. On a
+   * refusal the writes already made are undone in reverse, so storage passes
+   * back only through states that have already fitted.
+   */
+  private writeAll(next: Map<string, string>): void {
+    const done: [key: string, previous: string | null][] = [];
+    try {
+      const changes = Array.from(next, ([key, value]) => {
+        const previous = localStorage.getItem(key);
+        return { key, value, previous, growth: value.length - (previous?.length ?? 0) };
+      }).sort((a, b) => a.growth - b.growth);
+
+      for (const { key, value, previous } of changes) {
+        localStorage.setItem(key, value);
+        done.push([key, previous]);
+      }
+    } catch (err) {
+      console.error('Restore could not be stored', err);
+      for (const [key, previous] of done.reverse()) {
+        if (previous === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, previous);
+      }
+      throw new StorageWriteError(
+        'This browser would not store the backup. Nothing was changed.',
+      );
+    }
+    this.memoryStore = {};
   }
 
   async clearAllData(): Promise<void> {

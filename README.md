@@ -108,7 +108,7 @@ Whatever `shared/` imports ships to every visitor, so it imports zod and nothing
 
 ## 🚀 Getting started
 
-Requires Node 20+.
+Requires Node 22.12 or newer. CI and the live site build with the version in `.nvmrc`.
 
 ```bash
 npm install
@@ -132,7 +132,7 @@ npm run screenshots  # retake the screenshots above, into docs/images
 
 Unit tests run under **Vitest**; end-to-end tests drive a real browser with **Playwright**, against a production build rather than the dev server, at both desktop and mobile viewports.
 
-Everything — typecheck, unit, end-to-end — runs on **every pull request** via GitHub Actions.
+Everything — lint, typecheck, unit, end-to-end — runs on **every pull request** via GitHub Actions, with the end-to-end tests split into four parallel parts.
 
 Playwright needs its browser once:
 
