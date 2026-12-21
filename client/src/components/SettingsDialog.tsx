@@ -3,7 +3,7 @@ import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, Dialog
 import { ChevronRight, Download, Repeat, Sparkles, Smartphone, Timer, Upload, Volume2, type LucideIcon } from 'lucide-react';
 import { keepScreenOnEnabled, restTimerEnabled, restTimerSoundEnabled, setKeepScreenOnEnabled, setRestTimerEnabled, setRestTimerSoundEnabled } from '@/lib/workout-prefs';
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog';
-import { localWorkoutStorage } from '@/lib/storage';
+import { localWorkoutStorage, StorageWriteError } from '@/lib/storage';
 import { AutoScheduleModal } from '@/components/AutoScheduleModal';
 import { toast } from '@/hooks/use-toast';
 import { backupFilename, describeBackup, downloadJson, readJsonFile } from '@/lib/backup';
@@ -163,12 +163,15 @@ export function SettingsDialog({ children }: { children: React.ReactNode }) {
 
     try {
       await localWorkoutStorage.importData(data);
-    } catch {
-      // importData validates before writing anything, so existing data is
-      // untouched when this happens.
+    } catch (error) {
+      // importData stores everything or nothing, so existing data is untouched
+      // whichever way it failed.
       toast({
         title: 'Restore failed',
-        description: 'That backup could not be read. Nothing was changed.',
+        description:
+          error instanceof StorageWriteError
+            ? error.message
+            : 'That backup could not be read. Nothing was changed.',
         variant: 'destructive',
       });
       return;
