@@ -1,1 +1,5 @@
-/*    /index.html   200
+# A missing file in /assets is missing. Without this line the rule below
+# answered with the home page and a 200, so an app start that fell between two
+# deploys could cache HTML under a script's name and open to a blank screen.
+/assets/*  /index.html  404
+/*  /index.html  200

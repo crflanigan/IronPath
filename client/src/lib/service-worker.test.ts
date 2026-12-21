@@ -1,5 +1,4 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-// @ts-expect-error - vite raw import
 import SW_SRC from '../../public/sw.js?raw';
 
 // Enumerated through Vite rather than `fs` so the lookup does not depend on
