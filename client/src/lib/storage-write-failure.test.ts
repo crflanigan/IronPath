@@ -85,7 +85,7 @@ describe('a workout edit that cannot be written to this device', () => {
 
     // The point of the memory fallback: nothing crashes and the value is still
     // readable for the rest of this session.
-    const workouts = storage.getWorkouts();
+    const workouts = storage['getWorkouts']();
     expect(workouts.find(w => w.id === created!.id)?.completed).toBe(true);
   });
 

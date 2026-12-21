@@ -6,7 +6,6 @@ import {
   slugForExercise,
 } from './exercise-images';
 import { exerciseLibrary } from './exercise-library';
-// @ts-expect-error - vite raw import
 import SW_SRC from '../../public/sw.js?raw';
 
 const IMAGE_FILES = import.meta.glob('../../public/exercise-images/*', { eager: false });

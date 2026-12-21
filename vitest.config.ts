@@ -1,11 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
 import path from 'path';
 import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
 
-const DIRNAME = typeof import.meta.dirname !== 'undefined'
-  ? import.meta.dirname
-  : path.dirname(fileURLToPath(import.meta.url));
+const DIRNAME = import.meta.dirname;
 
 // Mirrors the define in vite.config.ts. Without it, anything rendering the
 // version would throw under test with `__APP_VERSION__ is not defined`.
@@ -20,11 +18,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./vitest.setup.ts'],
+    setupFiles: [path.resolve(DIRNAME, 'vitest.setup.ts')],
   },
-  esbuild: {
-    jsx: 'automatic',
-  },
+  plugins: [react()],
   resolve: {
     alias: {
       '@': path.resolve(DIRNAME, 'client', 'src'),

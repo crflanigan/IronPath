@@ -14,16 +14,10 @@ import type { InsertWorkout } from '@shared/schema';
  * and silently stops persisting anything until the next reload.
  */
 
-type TestableStorage = LocalWorkoutStorage & {
-  storageLimit: number;
-  warningThreshold: number;
-  storageFailed: boolean;
-};
-
-function makeStorage(limit = 4000): TestableStorage {
-  const storage = new LocalWorkoutStorage() as TestableStorage;
-  storage.storageLimit = limit;
-  storage.warningThreshold = 0.8;
+function makeStorage(limit = 4000): LocalWorkoutStorage {
+  const storage = new LocalWorkoutStorage();
+  storage['storageLimit'] = limit;
+  storage['warningThreshold'] = 0.8;
   return storage;
 }
 
@@ -65,7 +59,7 @@ describe('when the overage is not the workout list', () => {
 
     await storage.createWorkout(workout('2025-01-01'));
 
-    expect(storage.storageFailed).toBe(false);
+    expect(storage['storageFailed']).toBe(false);
   });
 
   it('keeps persisting to disk', async () => {
@@ -107,6 +101,6 @@ describe('when the workout list is genuinely the problem', () => {
     expect(remaining.length).toBeLessThan(20);
     // Trimming takes the oldest first, so the most recent must survive.
     expect(remaining[remaining.length - 1].date).toBe('2025-03-20');
-    expect(storage.storageFailed).toBe(false);
+    expect(storage['storageFailed']).toBe(false);
   });
 });

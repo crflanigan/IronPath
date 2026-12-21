@@ -31,21 +31,16 @@ describe('LocalWorkoutStorage cleanup behavior', () => {
   })
 
   it('retains recent workouts when trimming old data after quota pressure', async () => {
-    const storage = new LocalWorkoutStorage() as LocalWorkoutStorage & {
-      storageLimit: number
-      warningThreshold: number
-      getWorkouts: () => unknown[]
-    }
-
-    storage.storageLimit = 2000
-    storage.warningThreshold = 0.8
+    const storage = new LocalWorkoutStorage()
+    storage['storageLimit'] = 2000
+    storage['warningThreshold'] = 0.8
 
     for (let day = 1; day <= 25; day++) {
       const date = `2025-01-${String(day).padStart(2, '0')}`
       await storage.createWorkout(makeWorkout(date))
     }
 
-    const workouts = storage.getWorkouts()
+    const workouts = storage['getWorkouts']()
 
     expect(workouts.length).toBeGreaterThan(0)
     expect(workouts.length).toBeLessThan(25)

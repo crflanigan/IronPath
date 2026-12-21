@@ -21,3 +21,9 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(), usb=()
+  # No window this app opens, or that opens it, gets a handle on the other.
+  Cross-Origin-Opener-Policy: same-origin
+
+/assets/*
+  # Named by their content, so a given name never changes.
+  Cache-Control: public, max-age=31536000, immutable

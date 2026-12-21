@@ -33,7 +33,7 @@ const workout = (): InsertWorkout => ({
 
 /** Both tabs read the same storage; each holds its own copy of the record. */
 function openInTwoTabs(storage: LocalWorkoutStorage, id: number) {
-  const load = () => storage.getWorkouts().find(w => w.id === id)!;
+  const load = () => storage['getWorkouts']().find(w => w.id === id)!;
   return { tabA: load(), tabB: load() };
 }
 
@@ -61,7 +61,7 @@ describe('the same workout open in two tabs', () => {
     await storage.updateWorkout(id, withWeights(tabA, [211, 100]), {
       expectedUpdatedAt: tabA.updatedAt,
     });
-    expect(storage.getWorkouts().find(w => w.id === id)!.exercises[0].sets[0].weight).toBe(211);
+    expect(storage['getWorkouts']().find(w => w.id === id)!.exercises[0].sets[0].weight).toBe(211);
 
     // Tab B, still holding the copy it loaded, tries to write its own version.
     await expect(
@@ -71,7 +71,7 @@ describe('the same workout open in two tabs', () => {
     ).rejects.toBeInstanceOf(ConcurrentEditError);
 
     // The whole point: A's set survived.
-    const stored = storage.getWorkouts().find(w => w.id === id)!;
+    const stored = storage['getWorkouts']().find(w => w.id === id)!;
     expect(stored.exercises[0].sets[0].weight).toBe(211);
   });
 
@@ -89,7 +89,7 @@ describe('the same workout open in two tabs', () => {
   });
 
   it('lets a tab keep saving its own consecutive edits', async () => {
-    let seen = storage.getWorkouts().find(w => w.id === id)!;
+    let seen = storage['getWorkouts']().find(w => w.id === id)!;
 
     // The check must not fire on a tab's own writes, or autosave would break
     // for everybody after the first keystroke.
@@ -101,7 +101,7 @@ describe('the same workout open in two tabs', () => {
       seen = saved!;
     }
 
-    expect(storage.getWorkouts().find(w => w.id === id)!.exercises[0].sets[0].weight).toBe(140);
+    expect(storage['getWorkouts']().find(w => w.id === id)!.exercises[0].sets[0].weight).toBe(140);
   });
 
   it('leaves callers that pass no expectation alone', async () => {
@@ -143,7 +143,7 @@ describe('the timestamp the check depends on', () => {
     vi.setSystemTime(new Date('2026-08-01T10:00:00.000Z'));
 
     const stamps: number[] = [];
-    let seen = storage.getWorkouts().find(w => w.id === id)!;
+    let seen = storage['getWorkouts']().find(w => w.id === id)!;
     for (let i = 0; i < 3; i++) {
       seen = (await storage.updateWorkout(id, withWeights(seen, [100 + i, 100]), {
         expectedUpdatedAt: seen.updatedAt,
@@ -204,8 +204,8 @@ describe('a workout logged before updatedAt existed', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('reads as having no stamp rather than a freshly invented one', () => {
-    const first = storage.getWorkouts()[0].updatedAt;
-    const second = storage.getWorkouts()[0].updatedAt;
+    const first = storage['getWorkouts']()[0].updatedAt;
+    const second = storage['getWorkouts']()[0].updatedAt;
 
     expect(first).toBeNull();
     expect(second).toBeNull();
@@ -222,7 +222,7 @@ describe('a workout logged before updatedAt existed', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-08-01T10:00:00.000Z'));
 
-    const seen = storage.getWorkouts().find(w => w.id === 1)!;
+    const seen = storage['getWorkouts']().find(w => w.id === 1)!;
     vi.advanceTimersByTime(5);
 
     const saved = await storage.updateWorkout(1, withWeights(seen, [211, 100]), {
@@ -232,11 +232,11 @@ describe('a workout logged before updatedAt existed', () => {
     vi.useRealTimers();
 
     expect(saved!.exercises[0].sets[0].weight).toBe(211);
-    expect(storage.getWorkouts()[0].exercises[0].sets[0].weight).toBe(211);
+    expect(storage['getWorkouts']()[0].exercises[0].sets[0].weight).toBe(211);
   });
 
   it('is protected again from its first write onwards', async () => {
-    const seen = storage.getWorkouts().find(w => w.id === 1)!;
+    const seen = storage['getWorkouts']().find(w => w.id === 1)!;
     await storage.updateWorkout(1, withWeights(seen, [211, 100]), {
       expectedUpdatedAt: seen.updatedAt,
     });
@@ -248,6 +248,6 @@ describe('a workout logged before updatedAt existed', () => {
       }),
     ).rejects.toThrow(ConcurrentEditError);
 
-    expect(storage.getWorkouts()[0].exercises[0].sets[0].weight).toBe(211);
+    expect(storage['getWorkouts']()[0].exercises[0].sets[0].weight).toBe(211);
   });
 });
