@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from '@/hooks/use-toast';
 import type { Workout, InsertWorkout, UserPreferences, Exercise } from '@shared/schema';
 import { localWorkoutStorage, CustomWorkoutTemplate } from '@/lib/storage';
 import { workoutLogged } from '@/lib/workout-summary';
@@ -38,6 +39,13 @@ export function useWorkoutStorage() {
 
   useEffect(() => {
     checkStorageVersion();
+    const recovered = localWorkoutStorage.recoverSetAsideWorkouts();
+    if (recovered > 0) {
+      toast({
+        title: recovered === 1 ? 'A missing workout is back' : `${recovered} missing workouts are back`,
+        description: `A bug, now fixed, had taken ${recovered === 1 ? 'it' : 'them'} off your calendar.`,
+      });
+    }
     loadData();
   }, []);
 

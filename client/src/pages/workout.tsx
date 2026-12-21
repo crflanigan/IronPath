@@ -333,7 +333,12 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
   };
 
   const handleCardioUpdate = (field: keyof Cardio, value: string | boolean) => {
-    const updatedCardio = { ...workout.cardio!, [field]: value };
+    // A workout can have no cardio block stored, and one with no type cannot be
+    // read back, so ticking it starts from a whole one.
+    const updatedCardio: Cardio = {
+      ...(workout.cardio ?? { type: 'Treadmill', completed: false }),
+      [field]: value,
+    };
     setWorkout(prev => ({ ...prev, cardio: updatedCardio }));
   };
 
@@ -641,12 +646,17 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                         <>
                           <Input
                             type="text"
-                            inputMode="decimal"
+                            inputMode="numeric"
                             pattern="[0-9]*"
                             aria-label={`Reps for ${absExercise.name}`}
                             value={absExercise.reps}
                             onChange={(e) => {
+                              // Digits only, like the set fields. The number
+                              // pad has a "." key, and parsing one gave NaN,
+                              // which could not be read back: the workout was
+                              // gone from the calendar on the next open.
                               const value = e.target.value.trim();
+                              if (!/^\d*$/.test(value)) return;
                               handleAbsUpdate(
                                 index,
                                 'reps',

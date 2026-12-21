@@ -175,6 +175,9 @@ function useToast() {
 
   React.useEffect(() => {
     listeners.push(setState)
+    // A toast raised while the page was still mounting, such as the one saying
+    // a workout was recovered, came before anyone was listening.
+    setState(memoryState)
     return () => {
       const index = listeners.indexOf(setState)
       if (index > -1) {
