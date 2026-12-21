@@ -723,8 +723,16 @@ export class LocalWorkoutStorage {
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  async createWorkout(workout: InsertWorkout): Promise<Workout> {
-    const workouts = this.getWorkouts();
+  /**
+   * `replaceId` is the workout this one takes the place of. Both changes go in
+   * one write: deleting the old one first and then saving the new one left a
+   * moment where a refused write, or the app being closed, lost both.
+   */
+  async createWorkout(
+    workout: InsertWorkout,
+    { replaceId }: { replaceId?: number } = {},
+  ): Promise<Workout> {
+    const workouts = this.getWorkouts().filter(w => w.id !== replaceId);
     const id = this.getCurrentId();
     const now = new Date();
     

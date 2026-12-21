@@ -138,6 +138,18 @@ export function workoutBegun(workout: Pick<Workout, 'exercises' | 'abs' | 'cardi
 }
 
 /**
+ * Whether this workout is a record of training, rather than a plan.
+ *
+ * A plan can be swapped for another without a word. A record cannot: it is the
+ * only copy there is.
+ */
+export function workoutLogged(
+  workout: Pick<Workout, 'exercises' | 'abs' | 'cardio' | 'completed'>,
+): boolean {
+  return Boolean(workout.completed) || workoutBegun(workout);
+}
+
+/**
  * How far through a workout is, the same on every screen that shows it.
  *
  * `completedItems / totalItems` counts exercises, core moves and the cardio

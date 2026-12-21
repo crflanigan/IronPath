@@ -24,7 +24,34 @@ import { CalendarCheck, CheckCircle2, ChevronDown, Coffee, Flame, PencilRuler, P
 import { describeTrainingDays } from '@/components/TrainingDayPicker';
 import { InstallPrompt } from '@/components/InstallPrompt';
 import { hasSeenTour, recordVisit } from '@/lib/onboarding';
-import { workoutBegun } from '@/lib/workout-summary';
+import { completedSetCount, workoutBegun, workoutLogged } from '@/lib/workout-summary';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
+/** "Monday, December 21", for a YYYY-MM-DD date. */
+function dayLabel(date: string): string {
+  return parseISODate(date).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+/** What picking another workout for this day would throw away. */
+function describeReplace(logged: Workout, templateName: string): string {
+  const sets = completedSetCount(logged);
+  const what = sets > 0 ? `${sets} ${sets === 1 ? 'set' : 'sets'} of ${logged.type}` : logged.type;
+  return `You logged ${what} on ${dayLabel(logged.date)}. Choosing ${templateName} deletes that for good.`;
+}
 
 /** One visit per page load, not per mount. See the effect that reads it. */
 let visitRecorded = false;
@@ -88,6 +115,9 @@ export function CalendarPage() {
   const [templateToEdit, setTemplateToEdit] = useState<CustomWorkoutTemplate | null>(null);
   const [prefillTemplate, setPrefillTemplate] = useState<{ name: string; exercises: Exercise[]; abs: AbsExercise[] } | null>(null);
   const [dateForCreation, setDateForCreation] = useState<string | null>(null);
+  /** A workout picked for a day that already has one logged, while asking. */
+  const [pendingReplace, setPendingReplace] = useState<{ templateName: string; logged: Workout } | null>(null);
+  const { toast } = useToast();
   // Read once at mount rather than on every render: finishing the tour writes
   // the flag, and re-reading it would tear the overlay down mid-transition.
   const [showTour, setShowTour] = useState(() => !hasSeenTour());
@@ -178,11 +208,16 @@ export function CalendarPage() {
     // view transition handled in modal
   };
 
-  const handleTemplateSelect = async (templateName: string) => {
+  const handleTemplateSelect = async (templateName: string, replaceLogged = false) => {
     if (!dateForCreation) return;
+    const existing = await getWorkoutByDate(dateForCreation);
+    if (existing && workoutLogged(existing) && !replaceLogged) {
+      setPendingReplace({ templateName, logged: existing });
+      return;
+    }
     const builtIn = workoutTemplates[templateName as keyof typeof workoutTemplates];
     if (builtIn) {
-      await createWorkoutForDate(dateForCreation, templateName);
+      await createWorkoutForDate(dateForCreation, templateName, { replaceLogged });
     } else {
       const custom = customTemplates.find(t => t.name === templateName);
       if (!custom) return;
@@ -197,7 +232,7 @@ export function CalendarPage() {
           completed: false,
           sets: e.sets.map(s => ({ ...s, completed: false }))
         }))
-      });
+      }, { replaceLogged });
     }
     await loadWorkoutForDate(dateForCreation);
     popView();
@@ -217,6 +252,17 @@ export function CalendarPage() {
       abs,
       includeInAutoSchedule: include,
     });
+    setPrefillTemplate(null);
+    // Building a workout is not a request to throw one away. If the day
+    // already has a session logged, the new one is saved to the list only.
+    const existing = await getWorkoutByDate(dateForCreation);
+    if (existing && workoutLogged(existing)) {
+      toast({
+        title: `${name} saved`,
+        description: `It's in your list. ${dayLabel(dateForCreation)} keeps the workout you logged.`,
+      });
+      return;
+    }
     await createWorkout({
       date: dateForCreation,
       type: name,
@@ -230,7 +276,6 @@ export function CalendarPage() {
       }))
     });
     await loadWorkoutForDate(dateForCreation);
-    setPrefillTemplate(null);
     // Keep dateForCreation so newly created templates can be immediately selected
   };
 
@@ -503,15 +548,7 @@ export function CalendarPage() {
           <CardContent className="space-y-4 p-5">
             <div>
               <h3 className="eyebrow !text-primary">
-                {(() => {
-                  const [year, month, day] = selectedDate.split('-').map(Number);
-                  const dateObj = new Date(year, month - 1, day); // Avoids timezone shift
-                  return dateObj.toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    month: 'long',
-                    day: 'numeric',
-                  });
-                })()}
+                {dayLabel(selectedDate)}
               </h3>
               <p
                 className="mt-1 text-2xl font-bold leading-tight tracking-tight text-gray-900 dark:text-white"
@@ -679,6 +716,31 @@ export function CalendarPage() {
         onDeleteTemplate={handleDeleteCustomTemplate}
         onEditTemplate={handleEditCustomTemplate}
       />
+      <AlertDialog
+        open={pendingReplace !== null}
+        onOpenChange={isOpen => !isOpen && setPendingReplace(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace the workout you logged?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingReplace && describeReplace(pendingReplace.logged, pendingReplace.templateName)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 bg-none text-white shadow-none hover:bg-red-700"
+              onClick={() => {
+                if (pendingReplace) void handleTemplateSelect(pendingReplace.templateName, true);
+                setPendingReplace(null);
+              }}
+            >
+              Replace
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
         <ErrorBoundary>
           <CustomWorkoutBuilderModal
             open={currentView === 'customWorkoutBuilder'}
