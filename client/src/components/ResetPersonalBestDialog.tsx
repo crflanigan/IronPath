@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatBestDate, type PersonalBest } from '@/lib/personal-best';
+import { isWeightText, parseWeight } from '@/lib/number-entry';
 
 interface ResetPersonalBestDialogProps {
   machine: string | null;
@@ -53,9 +54,9 @@ export function ResetPersonalBestDialog({
     }
   }, [machine]);
 
-  const manualWeight = parseInt(weight, 10);
+  const manualWeight = parseWeight(weight);
   const manualReps = parseInt(reps, 10);
-  const hasManual = !isNaN(manualWeight) && manualWeight > 0;
+  const hasManual = manualWeight !== undefined && manualWeight > 0;
   const manualIncomplete = hasManual && (isNaN(manualReps) || manualReps <= 0);
 
   return (
@@ -87,10 +88,10 @@ export function ResetPersonalBestDialog({
           <div className="flex items-center space-x-2">
             <Input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               aria-label="Personal best weight"
               value={weight}
-              onChange={e => /^\d*$/.test(e.target.value) && setWeight(e.target.value)}
+              onChange={e => isWeightText(e.target.value) && setWeight(e.target.value)}
               className="w-20 text-sm"
               placeholder="lbs"
             />

@@ -1,4 +1,5 @@
 import type { Workout } from '@shared/schema';
+import { weightDifference } from '@/lib/number-entry';
 import type { PersonalBestReset } from './personal-best';
 
 /**
@@ -119,7 +120,7 @@ export function liftProgress(
       points,
       current: last.weight,
       first: first.weight,
-      change: last.weight - first.weight,
+      change: weightDifference(last.weight, first.weight),
       firstDate: first.date,
       lastDate: last.date,
       sessions: points.length,

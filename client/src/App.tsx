@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Switch, Route, useLocation, useParams } from 'wouter';
+import { Redirect, Switch, Route, useLocation, useParams } from 'wouter';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeProvider, useThemeContext } from '@/components/theme-provider';
@@ -164,6 +164,11 @@ function AppContent() {
             <Route path="/" component={CalendarPage} />
             <Route path="/workout/:id" component={WorkoutRoute} />
             <Route path="/history" component={HistoryPage} />
+            {/* Where the home-screen shortcut pointed, and still does on
+                phones that installed the app before it was corrected. */}
+            <Route path="/workout">
+              <Redirect to="/" replace />
+            </Route>
             <Route>
               <div className="max-w-md mx-auto p-4 text-center">
                 <p className="text-gray-600 dark:text-gray-400">Page not found</p>

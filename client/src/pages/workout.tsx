@@ -11,7 +11,7 @@ import { ResetPersonalBestDialog } from '@/components/ResetPersonalBestDialog';
 import { localWorkoutStorage } from '@/lib/storage';
 import { ConcurrentEditError, StorageWriteError } from '@/lib/storage';
 import type { Workout, Exercise, AbsExercise, Cardio } from '@shared/schema';
-import { parseISODate } from '@/lib/utils';
+import { formatLocalDate, parseISODate } from '@/lib/utils';
 import { Save, CheckCircle, ArrowLeft, Check, HelpCircle } from 'lucide-react';
 import { SUPERSET_EXAMPLE } from '@/lib/workout-data';
 import { startsSuperset, supersetLabels } from '@/lib/supersets';
@@ -933,7 +933,9 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
           if (resetting) {
             localWorkoutStorage.savePersonalBestReset({
               machine: resetting.machine,
-              resetOn: new Date().toISOString().slice(0, 10),
+              // The day here, not in UTC, where an evening in the Americas is
+              // already tomorrow: tomorrow's sets then counted for nothing.
+              resetOn: formatLocalDate(new Date()),
               manual,
             });
             setResetsVersion(v => v + 1);
