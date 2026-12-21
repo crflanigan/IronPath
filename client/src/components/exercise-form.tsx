@@ -11,8 +11,6 @@ import { hasExerciseImage } from '@/lib/exercise-images';
 import { formatBestDate, type PersonalBest } from '@/lib/personal-best';
 import { EXERCISE_NOTE_MAX, localWorkoutStorage } from '@/lib/storage';
 import { recordSetIndex } from '@/lib/workout-summary';
-import { weightDifference } from '@/lib/number-entry';
-import { WeightInput } from './WeightInput';
 import confetti from 'canvas-confetti';
 
 interface ExerciseFormProps {
@@ -218,7 +216,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
 
     const weights = localExercise.sets.map(s => s.weight ?? 0);
     const currentWeight = weights.length > 0 ? Math.max(...weights) : 0;
-    const difference = weightDifference(currentWeight, personalBest!.weight);
+    const difference = currentWeight - personalBest!.weight;
 
     if (difference > 0) return { change: `↑ +${difference} lbs`, color: 'text-emerald-600 dark:text-emerald-400' };
     if (difference < 0) return { change: `↓ ${Math.abs(difference)} lbs`, color: 'text-red-500' };
@@ -434,10 +432,18 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                   </span>
                 )}
                 
-                <WeightInput
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   aria-label={`Weight, set ${index + 1}`}
-                  value={set.weight}
-                  onValueChange={weight => updateSet(index, 'weight', weight)}
+                  value={set.weight ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (/^\d*$/.test(v)) {
+                      updateSet(index, 'weight', v === '' ? undefined : parseInt(v));
+                    }
+                  }}
                   onFocus={focusToEnd}
                   className={`nums h-11 w-16 min-w-[2.75rem] px-1 text-center text-sm font-semibold ${weightError ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                   placeholder="lbs"

@@ -10,7 +10,6 @@ import { calculateDayStreak } from '@/lib/streak';
 import { localWorkoutStorage } from '@/lib/storage';
 import { useToast } from '@/hooks/use-toast';
 import { describeProgress, heaviestCompletedSet, liftProgress, type LiftProgress } from '@/lib/progression';
-import { weightDifference } from '@/lib/number-entry';
 import { Sparkline } from '@/components/Sparkline';
 import { LiftProgressDialog } from '@/components/LiftProgressDialog';
 
@@ -48,7 +47,7 @@ export function HistoryPage() {
       .map(([machine, weights]) => {
         const first = weights[0];
         const last = weights[weights.length - 1];
-        const improvement = weightDifference(last, first);
+        const improvement = last - first;
         return {
           machine,
           improvement,

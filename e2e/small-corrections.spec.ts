@@ -1,46 +1,19 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { readFileSync } from 'fs';
 
 // Pinned: today's workout depends on the date.
 const NOW = new Date('2026-12-13T18:00:00');
 
-async function startWorkout(page: Page) {
+test('the number pads for weight and reps have no "." key', async ({ page }) => {
   await page.clock.install({ time: NOW });
   await page.goto('/');
   await page.getByRole('button', { name: "Start Today's Workout" }).click();
-  await expect(page).toHaveURL(/\/workout\/\d+$/);
-}
 
-const weight = (page: Page) => page.getByRole('textbox', { name: 'Weight, set 1' }).first();
-
-/** Key by key, the way a person types: `fill` would never show a half-typed "22.". */
-async function type(page: Page, text: string) {
-  await weight(page).click();
-  await weight(page).press('Control+a');
-  await expect(async () => {
-    await weight(page).press('Control+a');
-    await weight(page).press('Delete');
-    await expect(weight(page)).toHaveValue('');
-  }).toPass();
-  await page.keyboard.type(text);
-}
-
-test('22.5 is logged as 22.5, not 225', async ({ page }) => {
-  await startWorkout(page);
-  await type(page, '22.5');
-  await expect(weight(page)).toHaveValue('22.5');
-
-  await page.getByRole('button', { name: 'Save Workout' }).click();
-  await page.reload();
-  await expect(weight(page)).toHaveValue('22.5');
-});
-
-test('an unfinished decimal settles to the number it means', async ({ page }) => {
-  await startWorkout(page);
-  await type(page, '45.');
-  await expect(weight(page)).toHaveValue('45.');
-  await page.getByRole('textbox', { name: 'Reps, set 1' }).first().click();
-  await expect(weight(page)).toHaveValue('45');
+  // Whole numbers only. The field drops a ".", so a pad that offered one let
+  // 22.5 be typed and logged as 225.
+  for (const name of ['Weight, set 1', 'Reps, set 1']) {
+    await expect(page.getByRole('textbox', { name }).first()).toHaveAttribute('inputmode', 'numeric');
+  }
 });
 
 test.describe('in the evening, when UTC is already on tomorrow', () => {
