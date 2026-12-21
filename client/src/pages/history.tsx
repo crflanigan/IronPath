@@ -9,7 +9,7 @@ import { parseISODate } from '@/lib/utils';
 import { calculateDayStreak } from '@/lib/streak';
 import { localWorkoutStorage } from '@/lib/storage';
 import { useToast } from '@/hooks/use-toast';
-import { liftProgress, describeProgress, type LiftProgress } from '@/lib/progression';
+import { describeProgress, heaviestCompletedSet, liftProgress, type LiftProgress } from '@/lib/progression';
 import { Sparkline } from '@/components/Sparkline';
 import { LiftProgressDialog } from '@/components/LiftProgressDialog';
 
@@ -31,14 +31,15 @@ export function HistoryPage() {
 
     completedWorkouts.forEach(workout => {
       workout.exercises.forEach(exercise => {
+        // Ticked sets only. A workout can be finished with exercises skipped,
+        // and those still carry the weights they were filled in with.
+        const best = heaviestCompletedSet(workout, exercise.machine);
+        if (!best) return;
         if (!exerciseProgress[exercise.machine]) {
           exerciseProgress[exercise.machine] = [];
         }
 
-        const maxWeight = Math.max(
-          ...exercise.sets.map(s => s.weight ?? 0)
-        );
-        exerciseProgress[exercise.machine].push(maxWeight);
+        exerciseProgress[exercise.machine].push(best.weight);
       });
     });
 
@@ -140,14 +141,19 @@ export function HistoryPage() {
         if (workouts.filter(w => w.completed).length === 0) {
           toast({
             title: 'Nothing to export yet',
-            description: 'Finish a workout and its sets will be in the CSV.',
+            description: 'Finish a workout and it will be in the CSV.',
           });
           return;
         }
         await exportCSV();
       }
     } catch (error) {
-      console.error(`Export failed:`, error);
+      console.error('Export failed:', error);
+      toast({
+        title: 'Export failed',
+        description: 'Your workouts could not be exported.',
+        variant: 'destructive',
+      });
     }
   };
 

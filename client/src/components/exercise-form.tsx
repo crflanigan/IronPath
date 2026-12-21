@@ -434,7 +434,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                 
                 <Input
                   type="text"
-                  inputMode="decimal"
+                  inputMode="numeric"
                   pattern="[0-9]*"
                   aria-label={`Weight, set ${index + 1}`}
                   value={set.weight ?? ''}
@@ -454,7 +454,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                 
                 <Input
                   type="text"
-                  inputMode="decimal"
+                  inputMode="numeric"
                   pattern="[0-9]*"
                   aria-label={`Reps, set ${index + 1}`}
                   value={set.reps ?? ''}
