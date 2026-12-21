@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { Workout, InsertWorkout, UserPreferences, Exercise } from '@shared/schema';
 import { localWorkoutStorage, CustomWorkoutTemplate } from '@/lib/storage';
+import { workoutLogged } from '@/lib/workout-summary';
 import { workoutTemplates } from '@/lib/workout-data';
 import { formatLocalDate } from '@/lib/utils';
 import { backupFilename, downloadJson } from '@/lib/backup';
@@ -69,12 +70,21 @@ export function useWorkoutStorage() {
   };
 
 
-  const createWorkout = async (workout: InsertWorkout) => {
-    // If a workout already exists on this date, remove it first to avoid duplicates
+  /**
+   * Put a workout on a day, in place of whatever is planned there.
+   *
+   * A day holds one workout. One with sets logged is only replaced when the
+   * caller says so, having asked: this used to delete it without a word, so
+   * finishing Legs and then picking or building another workout erased the
+   * session.
+   */
+  const createWorkout = async (
+    workout: InsertWorkout,
+    { replaceLogged = false }: { replaceLogged?: boolean } = {},
+  ) => {
     const existing = await localWorkoutStorage.getWorkoutByDate(workout.date);
-    if (existing) {
-      await localWorkoutStorage.deleteWorkout(existing.id);
-      setWorkouts(prev => prev.filter(w => w.id !== existing.id));
+    if (existing && workoutLogged(existing) && !replaceLogged) {
+      throw new Error(`${workout.date} already has a logged workout`);
     }
 
     // pre-fill exercises with last used weight, reps, and rest if available
@@ -98,17 +108,18 @@ export function useWorkoutStorage() {
       })
     );
 
-    const newWorkout = await localWorkoutStorage.createWorkout({
-      ...workout,
-      exercises: exercisesWithHistory,
-    });
-    setWorkouts((prev) => [...prev, newWorkout]);
+    const newWorkout = await localWorkoutStorage.createWorkout(
+      { ...workout, exercises: exercisesWithHistory },
+      { replaceId: existing?.id },
+    );
+    setWorkouts((prev) => [...prev.filter(w => w.id !== existing?.id), newWorkout]);
     return newWorkout;
   };
 
   const createWorkoutForDate = async (
     date: string,
     templateName: string,
+    options: { replaceLogged?: boolean } = {},
   ) => {
     const template = workoutTemplates[
       templateName as keyof typeof workoutTemplates
@@ -131,7 +142,7 @@ export function useWorkoutStorage() {
         completed: false,
         sets: e.sets.map((set) => ({ ...set, completed: false })),
       })),
-    });
+    }, options);
   };
 
   const updateWorkout = async (
