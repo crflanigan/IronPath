@@ -313,6 +313,19 @@ export function SettingsDialog({ children }: { children: React.ReactNode }) {
             Created by Casey Flanigan<br />
             This is an open source project which can be found here: https://github.com/crflanigan/IronPath
           </div>
+          {/* On GitHub rather than the copy this site serves: opened from the
+              home screen, a page of ours has no way back to the app. */}
+          <div>
+            Exercise animations from TalktoFit 3D Exercises and gym3d.{' '}
+            <a
+              href="https://github.com/crflanigan/IronPath/blob/main/client/public/third-party-notices.txt"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2"
+            >
+              Their licenses
+            </a>
+          </div>
         </div>
         </div>
         </DialogContent>

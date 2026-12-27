@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { EXERCISE_IMAGE_SLUGS } from '@/lib/exercise-images';
+import { EXERCISE_IMAGE_SLUGS, stillSrc } from '@/lib/exercise-images';
+import { useThemeContext } from './theme-provider';
 import type { CustomExercise } from '@/lib/storage';
 
 type Block = 'main' | 'warmup';
@@ -32,6 +33,7 @@ export function NewExerciseForm({
   onCancel,
   onCreate,
 }: NewExerciseFormProps) {
+  const { theme } = useThemeContext();
   const [name, setName] = useState('');
   const [block, setBlock] = useState<Block>('main');
   const [equipment, setEquipment] = useState<Equipment>('freeweight');
@@ -174,7 +176,7 @@ export function NewExerciseForm({
                 )}
               >
                 <img
-                  src={`/exercise-images/${slug}.jpg`}
+                  src={stillSrc(slug, theme)}
                   alt={slugLabel(slug)}
                   loading="lazy"
                   className="w-full h-16 object-cover"

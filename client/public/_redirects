@@ -2,4 +2,7 @@
 # answered with the home page and a 200, so an app start that fell between two
 # deploys could cache HTML under a script's name and open to a blank screen.
 /assets/*  /index.html  404
+# The same for the exercise pictures, which the service worker also keeps.
+/exercise-images/*  /index.html  404
+/exercise-loops/*  /index.html  404
 /*  /index.html  200

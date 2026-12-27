@@ -3,7 +3,7 @@ import SW_SRC from '../../public/sw.js?raw';
 
 // Enumerated through Vite rather than `fs` so the lookup does not depend on
 // the working directory the runner happens to start in.
-const IMAGE_MODULES = import.meta.glob('../../public/exercise-images/*', { eager: false });
+const PICTURE_MODULES = import.meta.glob('../../public/exercise-{images,loops}/*', { eager: false });
 
 /**
  * The service worker is plain script served as-is, so it is exercised here by
@@ -156,6 +156,12 @@ async function runInstall(h: ReturnType<typeof createHarness>) {
   await waited;
 }
 
+async function runActivate(h: ReturnType<typeof createHarness>) {
+  let waited: Promise<unknown> = Promise.resolve();
+  h.handlers.activate({ waitUntil: (p: Promise<unknown>) => (waited = p) });
+  await waited;
+}
+
 async function runFetch(
   h: ReturnType<typeof createHarness>,
   request: { method?: string; mode?: string; url: string },
@@ -208,11 +214,12 @@ describe('install precaching', () => {
     expect(harness.fetched).toContain('/manifest.json');
   });
 
-  it('caches the exercise reference photos', async () => {
+  it('caches the exercise pictures', async () => {
     await runInstall(harness);
     const images = harness.fetched.filter(url => url.startsWith('/exercise-images/'));
-    expect(images.length).toBeGreaterThan(30);
     expect(images).toContain('/exercise-images/placeholder.svg');
+    expect(harness.fetched).toContain('/exercise-loops/seated-row-light.mp4');
+    expect(harness.fetched).toContain('/exercise-loops/seated-row-dark.webp');
   });
 
   it('caches the hashed bundles this build references', async () => {
@@ -335,16 +342,27 @@ describe('fetch strategy', () => {
 });
 
 describe('the precache list stays in step with the repo', () => {
-  it('lists every file in public/exercise-images', () => {
-    const onDisk = Object.keys(IMAGE_MODULES)
-      .map(path => path.split('/').pop() as string)
+  it('fetches every exercise picture there is, and none there is not', async () => {
+    const onDisk = Object.keys(PICTURE_MODULES)
+      .map(path => path.replace('../../public', ''))
       .sort();
-    const listed = Array.from(
-      (SW_SRC as string).matchAll(/'\/exercise-images\/([^']+)'/g),
-      (m: RegExpMatchArray) => m[1],
-    ).sort();
+    await runInstall(harness);
+    const fetched = harness.fetched.filter(url => /^\/exercise-/.test(url)).sort();
 
     expect(onDisk.length).toBeGreaterThan(0);
-    expect(listed).toEqual(onDisk);
+    expect(fetched).toEqual(onDisk);
+  });
+
+  it('drops pictures an earlier version kept, and nothing else', async () => {
+    const cache = await harness.caches.open('ironpath-v3-ironpath');
+    await cache.add('/exercise-images/seated-row.jpg');
+    await runInstall(harness);
+    await runActivate(harness);
+
+    expect(await cache.match('/exercise-images/seated-row.jpg')).toBeUndefined();
+    expect(await cache.match('/exercise-images/v-bar-pushdown.jpg')).toBeDefined();
+    expect(await cache.match('/exercise-loops/seated-row-light.mp4')).toBeDefined();
+    expect(await cache.match('/index.html')).toBeDefined();
+    expect(await cache.match('/assets/index-XYZ789.js')).toBeDefined();
   });
 });

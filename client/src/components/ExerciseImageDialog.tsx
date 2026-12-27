@@ -5,11 +5,12 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { exerciseImageSrc } from '@/lib/exercise-images';
+import { exerciseImageSlug, hasLoop, photoSrc } from '@/lib/exercise-images';
+import { ExerciseLoop } from './ExerciseLoop';
 
 interface ExerciseImageDialogProps {
   exerciseName: string;
-  /** Set for a user-added exercise that borrowed one of the bundled photos. */
+  /** Set for a user-added exercise that borrowed one of the bundled pictures. */
   imageSlug?: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,10 +28,9 @@ export function ExerciseImageDialog({
     setFailedToLoad(false);
   }, [exerciseName, imageSlug]);
 
-  // Callers only offer the preview when a photo exists, so this is a
+  // Callers only offer the preview when a picture exists, so this is a
   // belt-and-braces fallback rather than the common case it used to be.
-  const src = exerciseImageSrc(exerciseName, imageSlug);
-  const showPlaceholder = failedToLoad || src === null;
+  const slug = exerciseImageSlug(exerciseName, imageSlug);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -40,18 +40,24 @@ export function ExerciseImageDialog({
         <DialogHeader className="px-6 pb-0 pt-6 text-left">
           <DialogTitle>{exerciseName}</DialogTitle>
         </DialogHeader>
-        {showPlaceholder ? (
+        {failedToLoad || slug === null ? (
           <img
             src="/exercise-images/placeholder.svg"
             alt=""
             className="w-full h-auto object-contain p-6"
           />
+        ) : hasLoop(slug) ? (
+          <ExerciseLoop
+            slug={slug}
+            exerciseName={exerciseName}
+            onError={() => setFailedToLoad(true)}
+          />
         ) : (
           <img
-            src={src as string}
+            src={photoSrc(slug)}
             alt={`Reference photo for ${exerciseName}`}
             onError={() => setFailedToLoad(true)}
-            className="w-full h-auto object-contain"
+            className="h-auto w-full rounded-b-2xl object-contain"
           />
         )}
       </DialogContent>

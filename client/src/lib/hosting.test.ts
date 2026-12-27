@@ -18,6 +18,15 @@ describe('the hosting fallback', () => {
     expect(rules[0]).toEqual(['/assets/*', '/index.html', '404']);
   });
 
+  it('answers a missing exercise picture with a 404', () => {
+    const fallback = rules.findIndex(([from]) => from === '/*');
+    for (const folder of ['/exercise-images/*', '/exercise-loops/*']) {
+      const at = rules.findIndex(([from]) => from === folder);
+      expect(rules[at]).toEqual([folder, '/index.html', '404']);
+      expect(at).toBeLessThan(fallback);
+    }
+  });
+
   it('still opens the app for every other address', () => {
     expect(rules[rules.length - 1]).toEqual(['/*', '/index.html', '200']);
   });

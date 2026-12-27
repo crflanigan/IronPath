@@ -121,7 +121,7 @@ Form dialog for building custom workout templates. Lets the user pick exercises 
 Modal for choosing which workouts appear in the automatic rotation. Combines default templates and user templates. Selections are persisted via `localWorkoutStorage.saveAutoScheduleWorkouts`.
 
 ### ExerciseImageDialog.tsx
-Small dialog that loads an exercise help image based on the machine name. Falls back to a placeholder if not found.
+Small dialog that shows how an exercise is done, by name: a loop (`ExerciseLoop.tsx`) for most, a photo for the rest. `lib/exercise-images.ts` lists which have what.
 
 ### SettingsDialog.tsx
 Backup export and restore, a link to auto-schedule settings, a control to unhide presets, storage usage, and a destructive reset that clears every local storage key. Also displays app version information.
@@ -233,7 +233,7 @@ Simple fallback page when a route is missing.
 
 ## How the Service Worker Uses localStorage
 
-The service worker (`public/sw.js`) serves navigations **network-first** so a deploy reaches installed apps, and everything else cache-first. It precaches the app shell, the build's hashed bundles and all exercise photos. It does not touch localStorage; all storage logic lives in the client through `LocalWorkoutStorage`.
+The service worker (`public/sw.js`) serves navigations **network-first** so a deploy reaches installed apps, and everything else cache-first. It precaches the app shell, the build's hashed bundles and all exercise pictures. It does not touch localStorage; all storage logic lives in the client through `LocalWorkoutStorage`.
 
 ## Additional Notes
 
