@@ -360,7 +360,7 @@ describe('the precache list stays in step with the repo', () => {
     await runActivate(harness);
 
     expect(await cache.match('/exercise-images/seated-row.jpg')).toBeUndefined();
-    expect(await cache.match('/exercise-images/v-bar-pushdown.jpg')).toBeDefined();
+    expect(await cache.match('/exercise-images/placeholder.svg')).toBeDefined();
     expect(await cache.match('/exercise-loops/seated-row-light.mp4')).toBeDefined();
     expect(await cache.match('/index.html')).toBeDefined();
     expect(await cache.match('/assets/index-XYZ789.js')).toBeDefined();

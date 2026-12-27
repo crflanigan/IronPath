@@ -14,12 +14,19 @@
  * same for dark. Video has no transparency, so the background is painted in,
  * in the colour of the card it sits on (`--card` in client/src/index.css).
  *
+ * The demo has no version of some of our exercises. Those are written in
+ * moves.py and start with `ironpath-`. Drawing them needs a checkout of the
+ * project, Python 3.10 and numpy:
+ *
+ *   git clone https://github.com/cihataykas/talktofit-3d-exercises
+ *   TALKTOFIT=<that folder> node scripts/exercise-loops/render.mjs
+ *
  * Needs ffmpeg with libx264 and libwebp. It draws whatever version the demo is serving, so
  * look at the results before committing them, and update the version named in
  * the notices.
  */
-import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -64,14 +71,21 @@ const EXERCISES = {
   'bent-over-rear-deltoid': { id: 'dumbbell-seated-rear-delt-fly' },
   'body-squat': { id: 'bodyweight-squat' },
   'cable-front-deltoid-raise': { id: 'cable-front-raise' },
+  'close-grip-pulldown': { id: 'ironpath-close-grip-pulldown' },
+  'cross-leg-crunch': { id: 'ironpath-cross-leg-crunch' },
   'crunch': { id: 'crunches' },
   'glute-machine': { id: 'glute-kickback-machine' },
   'jack-knife': { id: 'v-up' },
+  'high-pulley-kick-back': { id: 'ironpath-high-pulley-kick-back' },
   'kick-back': { id: 'dumbbell-tricep-kickback' },
+  'knee-raise': { id: 'captains-chair-knee-raise' },
   'lateral-raise': { id: 'dumbbell-lateral-raise' },
   'lateral-raise-machine': { id: 'machine-lateral-raise' },
+  'legs-up-vertical-crunch': { id: 'ironpath-legs-up-vertical-crunch' },
+  'low-pulley-1-arm-curl': { id: 'ironpath-low-pulley-one-arm-curl' },
   'low-pulley-straight-bar-curl': { id: 'cable-bar-curl' },
   'pec-fly': { id: 'machine-pec-fly' },
+  'preacher-curl': { id: 'ironpath-preacher-curl' },
   'push-up': { id: 'push-up' },
   'reverse-crunch': { id: 'reverse-crunch' },
   'seated-back-extension': { id: 'machine-back-extension' },
@@ -85,10 +99,17 @@ const EXERCISES = {
   'seated-row': { id: 'machine-seated-cable-row', focus: [0.3, 0.3, 0.9, 0.82] },
   'seated-shoulder-press': { id: 'selectorized-overhead-press-machine' },
   'seated-shrug': { id: 'dumbbell-seated-shrug' },
+  'side-oblique-crunch': { id: 'ironpath-side-oblique-crunch' },
+  'side-oblique-knee-raise': { id: 'ironpath-side-oblique-knee-raise' },
+  'side-oblique-leg-raise': { id: 'ironpath-side-oblique-leg-raise' },
   'standing-1-leg-calf-raise': { id: 'dumbbell-single-leg-calf-raise' },
   'standing-barbell-shrug': { id: 'barbell-shrug' },
+  'standing-calf-raise': { id: 'ironpath-standing-calf-raise' },
   'standing-shrug': { id: 'dumbbell-shrug' },
+  'standing-wrist-curl-with-extension': { id: 'ironpath-standing-wrist-curl', focus: [0.2, 0.02, 0.8, 0.62] },
   'straight-bar-pushdown': { id: 'cable-bar-pushdown' },
+  'straight-leg-thrust': { id: 'ironpath-straight-leg-thrust' },
+  'v-bar-pushdown': { id: 'machine-cable-v-bar-push-downs' },
   'wide-grip-pulldown': { id: 'wide-grip-lat-pulldown' },
 };
 
@@ -205,6 +226,28 @@ const asked = process.argv.slice(2);
 for (const name of asked) if (!EXERCISES[name]) throw new Error(`${name} is not in the list`);
 const queue = Object.entries(EXERCISES).filter(([name]) => !asked.length || asked.includes(name));
 
+/** Builds moves.py, and has the demo play the result as if it were its own. */
+function addOurs() {
+  const checkout = process.env.TALKTOFIT;
+  if (!checkout) throw new Error('some of these are ours: set TALKTOFIT, as described at the top of this file');
+  const data = path.join(checkout, 'data');
+  copyFileSync(path.join(import.meta.dirname, 'moves.py'), path.join(checkout, 'motions/sets/t_ironpath.py'));
+  mkdirSync(path.join(data, 'clips'), { recursive: true });
+  execFileSync('python3', ['motions/build.py', 'set:t_ironpath'], { cwd: checkout, stdio: 'inherit', env: { ...process.env, GOOD: '1' } });
+  const ours = JSON.parse(readFileSync(path.join(data, 'catalog.json'), 'utf8')).filter(e => e.id.startsWith('ironpath-'));
+  return async page => {
+    await page.route('**/catalog.json', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: [...(await response.json()), ...ours] });
+    });
+    await page.route(/\/(clips|equipment)\//, route => {
+      const file = path.join(data, ...new URL(route.request().url()).pathname.split('/').slice(-2));
+      return existsSync(file) ? route.fulfill({ body: readFileSync(file) }) : route.continue();
+    });
+  };
+}
+
+const prepare = queue.some(([, { id }]) => id.startsWith('ironpath-')) ? addOurs() : async () => {};
 mkdirSync(LOOPS, { recursive: true });
 const browser = await chromium.launch({
   args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
@@ -214,6 +257,7 @@ await Promise.all(
   Array.from({ length: Math.min(WORKERS, queue.length) }, async () => {
     // Reduced motion stops the demo's camera from drifting round the figure.
     const page = await browser.newPage({ viewport: STAGE, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    await prepare(page);
     await page.goto(DEMO);
     await page.addStyleTag({
       content: `#stage { position: fixed !important; inset: 0 !important; width: ${STAGE.width}px !important; height: ${STAGE.height}px !important; z-index: 9 }`,

@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { exerciseImageSlug, hasLoop, photoSrc } from '@/lib/exercise-images';
+import { exerciseImageSlug } from '@/lib/exercise-images';
 import { ExerciseLoop } from './ExerciseLoop';
 
 interface ExerciseImageDialogProps {
@@ -46,18 +46,11 @@ export function ExerciseImageDialog({
             alt=""
             className="w-full h-auto object-contain p-6"
           />
-        ) : hasLoop(slug) ? (
+        ) : (
           <ExerciseLoop
             slug={slug}
             exerciseName={exerciseName}
             onError={() => setFailedToLoad(true)}
-          />
-        ) : (
-          <img
-            src={photoSrc(slug)}
-            alt={`Reference photo for ${exerciseName}`}
-            onError={() => setFailedToLoad(true)}
-            className="h-auto w-full rounded-b-2xl object-contain"
           />
         )}
       </DialogContent>

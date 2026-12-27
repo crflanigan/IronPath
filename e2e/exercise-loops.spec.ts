@@ -9,8 +9,8 @@ import { waitForServiceWorker } from './helpers';
  * pose as the first frame, so a video that never starts is invisible.
  */
 
-// The workout changes by the day. This day's has a Seated Leg Extension, which
-// is a loop, a V-Bar Pushdown, which is still a photo, and a Crunch.
+// The workout changes by the day. This day's has a Seated Leg Extension and a
+// Crunch.
 const DAY = new Date('2026-12-16T10:00:00');
 
 async function openWorkout(page: Page) {
@@ -30,7 +30,7 @@ async function expectMoving(page: Page) {
 }
 
 const openPicture = (page: Page, name: string) =>
-  page.getByRole('button', { name: `Show reference photo for ${name}` }).click();
+  page.getByRole('button', { name: `Show how to do ${name}` }).click();
 
 test('a picture moves, and a tap stops and starts it', async ({ page }) => {
   await openWorkout(page);
@@ -59,14 +59,6 @@ test('a core exercise with a picture shows it', async ({ page }) => {
   await openWorkout(page);
   await page.getByRole('button', { name: 'Show how to do Crunch', exact: true }).click();
   await expectMoving(page);
-});
-
-test('an exercise that only has a photo shows the photo', async ({ page }) => {
-  await openWorkout(page);
-  await openPicture(page, 'V-Bar Pushdown');
-  const photo = page.getByAltText('Reference photo for V-Bar Pushdown');
-  await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-  await expect(video(page)).toHaveCount(0);
 });
 
 test('a phone that will not start the video shows the still, and a tap plays it', async ({ page }) => {

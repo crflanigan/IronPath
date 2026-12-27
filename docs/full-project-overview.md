@@ -121,7 +121,7 @@ Form dialog for building custom workout templates. Lets the user pick exercises 
 Modal for choosing which workouts appear in the automatic rotation. Combines default templates and user templates. Selections are persisted via `localWorkoutStorage.saveAutoScheduleWorkouts`.
 
 ### ExerciseImageDialog.tsx
-Small dialog that shows how an exercise is done, by name: a loop (`ExerciseLoop.tsx`) for most, a photo for the rest. `lib/exercise-images.ts` lists which have what.
+Small dialog that shows how an exercise is done, by name, as a loop (`ExerciseLoop.tsx`). `lib/exercise-images.ts` lists which exercises have one.
 
 ### SettingsDialog.tsx
 Backup export and restore, a link to auto-schedule settings, a control to unhide presets, storage usage, and a destructive reset that clears every local storage key. Also displays app version information.

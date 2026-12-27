@@ -1,20 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXERCISE_IMAGE_SLUGS,
-  EXERCISE_LOOP_SLUGS,
-  EXERCISE_PHOTO_SLUGS,
   exerciseImageSlug,
   hasExerciseImage,
-  hasLoop,
   loopSrc,
   slugForExercise,
   stillSrc,
 } from './exercise-images';
 import { readFileSync } from 'fs';
 import path from 'path';
+import { absLibrary } from './abs-library';
 import { exerciseLibrary } from './exercise-library';
 
-const PHOTO_FILES = import.meta.glob('../../public/exercise-images/*', { eager: false });
 const LOOP_FILES = import.meta.glob('../../public/exercise-loops/*', { eager: false });
 
 const names = (files: Record<string, unknown>) =>
@@ -22,15 +19,9 @@ const names = (files: Record<string, unknown>) =>
     .map(path => path.split('/').pop() as string)
     .sort();
 
-describe('the lists match what is actually shipped', () => {
-  it('lists every photo', () => {
-    expect(EXERCISE_PHOTO_SLUGS.map(slug => `${slug}.jpg`).sort()).toEqual(
-      names(PHOTO_FILES).filter(name => name !== 'placeholder.svg'),
-    );
-  });
-
+describe('the list matches what is actually shipped', () => {
   it('lists every loop, and each has a video and a still in light and dark', () => {
-    const expected = EXERCISE_LOOP_SLUGS.flatMap(slug =>
+    const expected = EXERCISE_IMAGE_SLUGS.flatMap(slug =>
       ['light', 'dark'].flatMap(theme => [`${slug}-${theme}.mp4`, `${slug}-${theme}.webp`]),
     );
     expect(expected.sort()).toEqual(names(LOOP_FILES));
@@ -92,15 +83,8 @@ describe('slugForExercise', () => {
 describe('image availability', () => {
   it('finds a loop, in the colours of the theme', () => {
     expect(exerciseImageSlug('Seated Row')).toBe('seated-row');
-    expect(hasLoop('seated-row')).toBe(true);
     expect(loopSrc('seated-row', 'dark')).toBe('/exercise-loops/seated-row-dark.mp4');
     expect(stillSrc('seated-row', 'light')).toBe('/exercise-loops/seated-row-light.webp');
-  });
-
-  it('finds a photo, which has no loop', () => {
-    expect(exerciseImageSlug('V-Bar Pushdown')).toBe('v-bar-pushdown');
-    expect(hasLoop('v-bar-pushdown')).toBe(false);
-    expect(stillSrc('v-bar-pushdown', 'dark')).toBe('/exercise-images/v-bar-pushdown.jpg');
   });
 
   it('reports nothing for an exercise with no picture', () => {
@@ -117,8 +101,8 @@ describe('image availability', () => {
     expect(hasExerciseImage('Bear Crawl', 'not-a-real-photo')).toBe(false);
   });
 
-  it('covers most of the built-in library', () => {
-    const withPhotos = exerciseLibrary.filter(e => hasExerciseImage(e.machine));
-    expect(withPhotos.length).toBeGreaterThan(exerciseLibrary.length * 0.8);
+  it('covers every built-in exercise, core ones included', () => {
+    const names = [...exerciseLibrary.map(e => e.machine), ...absLibrary.map(e => e.name)];
+    expect(names.filter(name => !hasExerciseImage(name))).toEqual([]);
   });
 });

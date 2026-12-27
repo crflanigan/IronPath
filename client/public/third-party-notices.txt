@@ -9,7 +9,8 @@ Exercises, version 2.0.0 (commit f28f0b3b):
 https://github.com/cihataykas/talktofit-3d-exercises
 
 The pictures and videos here were rendered from its player, cropped, and placed
-on IronPath's background colours.
+on IronPath's background colours. Twelve of the movements were written for
+IronPath in that project's notation, using parts of its code.
 ================================================================================
 
 MIT License

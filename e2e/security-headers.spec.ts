@@ -53,7 +53,7 @@ test('the app boots and works under its own Content-Security-Policy', async ({ p
 
   // An exercise loop plays from a `blob:` URL. Blocked, it would show its
   // still and look fine, so ask the video whether it is moving.
-  await page.getByRole('button', { name: /^Show reference photo for / }).first().click();
+  await page.getByRole('button', { name: /^Show how to do / }).first().click();
   const loop = page.getByRole('dialog').locator('video');
   await expect
     .poll(() => loop.evaluate((v: HTMLVideoElement) => v.currentTime), 'the loop was blocked')

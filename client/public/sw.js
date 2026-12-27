@@ -55,20 +55,9 @@ const CORE_ASSETS = [
 // and tolerantly below: one missing picture must not cost you the entire
 // offline app.
 //
-// Kept in step with both directories by a unit test, so adding a picture
+// Kept in step with the directories by a unit test, so adding a picture
 // without listing it here fails CI rather than silently shipping it
 // un-precached.
-const EXERCISE_IMAGES = [
-  '/exercise-images/close-grip-pulldown.jpg',
-  '/exercise-images/high-pulley-kick-back.jpg',
-  '/exercise-images/low-pulley-1-arm-curl.jpg',
-  '/exercise-images/placeholder.svg',
-  '/exercise-images/preacher-curl.jpg',
-  '/exercise-images/standing-calf-raise.jpg',
-  '/exercise-images/standing-wrist-curl-with-extension.jpg',
-  '/exercise-images/v-bar-pushdown.jpg',
-];
-
 // Each loop is a video and a still, in light and in dark.
 const EXERCISE_LOOPS = [
   '1-arm-curl-with-twist',
@@ -80,14 +69,21 @@ const EXERCISE_LOOPS = [
   'bent-over-rear-deltoid',
   'body-squat',
   'cable-front-deltoid-raise',
+  'close-grip-pulldown',
+  'cross-leg-crunch',
   'crunch',
   'glute-machine',
+  'high-pulley-kick-back',
   'jack-knife',
   'kick-back',
+  'knee-raise',
   'lateral-raise',
   'lateral-raise-machine',
+  'legs-up-vertical-crunch',
+  'low-pulley-1-arm-curl',
   'low-pulley-straight-bar-curl',
   'pec-fly',
+  'preacher-curl',
   'push-up',
   'reverse-crunch',
   'seated-back-extension',
@@ -101,10 +97,17 @@ const EXERCISE_LOOPS = [
   'seated-row',
   'seated-shoulder-press',
   'seated-shrug',
+  'side-oblique-crunch',
+  'side-oblique-knee-raise',
+  'side-oblique-leg-raise',
   'standing-1-leg-calf-raise',
   'standing-barbell-shrug',
+  'standing-calf-raise',
   'standing-shrug',
+  'standing-wrist-curl-with-extension',
   'straight-bar-pushdown',
+  'straight-leg-thrust',
+  'v-bar-pushdown',
   'wide-grip-pulldown',
 ].flatMap(name =>
   ['light', 'dark'].flatMap(theme => [
@@ -113,7 +116,7 @@ const EXERCISE_LOOPS = [
   ])
 );
 
-const PICTURES = EXERCISE_IMAGES.concat(EXERCISE_LOOPS);
+const PICTURES = ['/exercise-images/placeholder.svg'].concat(EXERCISE_LOOPS);
 
 /**
  * Cache the content-hashed bundles this build actually references.

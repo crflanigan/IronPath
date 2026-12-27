@@ -66,7 +66,6 @@ test('exercise pictures are available offline', async ({ page, context }) => {
     const urls = [
       '/exercise-loops/seated-row-light.mp4',
       '/exercise-loops/pec-fly-dark.webp',
-      '/exercise-images/v-bar-pushdown.jpg',
       '/exercise-images/placeholder.svg',
     ];
     return Promise.all(

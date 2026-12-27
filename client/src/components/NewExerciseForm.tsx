@@ -137,7 +137,7 @@ export function NewExerciseForm({
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
-            Photo: {imageSlug ? slugLabel(imageSlug) : 'none'}
+            Picture: {imageSlug ? slugLabel(imageSlug) : 'none'}
           </span>
           <div className="flex gap-2">
             {imageSlug && (
@@ -151,13 +151,13 @@ export function NewExerciseForm({
               size="sm"
               onClick={() => setBrowsingImages(v => !v)}
             >
-              {browsingImages ? 'Done' : 'Choose a photo'}
+              {browsingImages ? 'Done' : 'Choose a picture'}
             </Button>
           </div>
         </div>
 
         {/* Only fetched once the user asks — otherwise adding an exercise would
-            pull down every bundled photo for no reason. */}
+            pull down every picture for no reason. */}
         {browsingImages && (
           <div className="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto p-1">
             {EXERCISE_IMAGE_SLUGS.map(slug => (
