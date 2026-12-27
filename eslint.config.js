@@ -116,4 +116,10 @@ export default tseslint.config(
     files: ['scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
+
+  // Except this one, half of which is handed to a page to run there.
+  {
+    files: ['scripts/exercise-loops/*.mjs'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
 );

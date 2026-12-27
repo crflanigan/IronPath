@@ -7,9 +7,13 @@ async function startTodaysWorkout(page: Page) {
   await page.waitForTimeout(1200);
 }
 
+/** The icon on an exercise card. A core exercise opens its picture by its name. */
+const pictureIcon = (page: Page) =>
+  page.locator('[data-exercise-card]').getByRole('button', { name: /^Show how to do / }).first();
+
 /**
- * The reference-photo button is a 20x20 icon on the screen used one-handed,
- * in a gym, between sets. Its hit area is expanded to 44x44 with an absolutely
+ * The button that opens an exercise's picture is a 20x20 icon on the screen
+ * used one-handed, in a gym, between sets. Its hit area is expanded to 44x44 with an absolutely
  * positioned pseudo-element rather than by growing the button, because growing
  * every undersized control on this page would add ~400px to a page that is
  * already 4472px on an 839px screen.
@@ -21,11 +25,11 @@ async function startTodaysWorkout(page: Page) {
  *   2. the bigger area does not swallow taps meant for the control beside it
  */
 
-test.describe('the reference-photo button', () => {
+test.describe('the button that opens a picture', () => {
   test('is tappable well outside the 20px icon, without moving anything', async ({ page }) => {
     await startTodaysWorkout(page);
 
-    const photo = page.getByRole('button', { name: /Show reference photo/ }).first();
+    const photo = pictureIcon(page);
     await expect(photo).toBeVisible();
 
     // The workout page is ~4500px tall, so this button starts below the fold.
@@ -58,7 +62,7 @@ test.describe('the reference-photo button', () => {
   test('does not steal the tap meant for the control next to it', async ({ page }) => {
     await startTodaysWorkout(page);
 
-    const photo = page.getByRole('button', { name: /Show reference photo/ }).first();
+    const photo = pictureIcon(page);
     await photo.scrollIntoViewIfNeeded();
     await page.waitForTimeout(200);
     const photoBox = (await photo.boundingBox())!;
@@ -72,7 +76,7 @@ test.describe('the reference-photo button', () => {
           return { el, x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height,
                    label: (el.getAttribute('aria-label') || el.textContent || '').trim() };
         })
-        .filter(c => c.w > 0 && c.h > 0 && !/Show reference photo/.test(c.label));
+        .filter(c => c.w > 0 && c.h > 0 && !/^Show how to do /.test(c.label));
 
       let best = null as null | typeof controls[0];
       let bestD = Infinity;

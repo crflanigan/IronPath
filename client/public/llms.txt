@@ -24,7 +24,7 @@ author since 2025.
 - **Custom workouts and custom exercises.** Build a template from the exercise
   library, or add exercises the library does not have — as either main lifts
   (sets, weight, reps) or warm-up entries (reps or a duration, no weight).
-- **Reference photos** for exercises that have them.
+- **Exercise animations** that show how every built-in exercise is done.
 - **Streaks** counted only over the days you choose to count, so rest days do
   not break them.
 - **Backup and restore.** One JSON file holds every workout, template, exercise,

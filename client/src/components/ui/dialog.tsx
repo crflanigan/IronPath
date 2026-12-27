@@ -55,7 +55,7 @@ const DialogContent = React.forwardRef<
         * It now matches the rest timer's dismiss button: a filled circle with
         * a heavier X. The fill is opaque so scrolled content passes behind it
         * cleanly, and the hit area reaches 44px with a pseudo-element, like
-        * the reference-photo button, so the circle itself stays small.
+        * the button that opens an exercise's picture, so the circle itself stays small.
         * DialogTitle leaves room for it on the right.
         *
         * It lines up with a title that starts 24px down, the p-6 every dialog

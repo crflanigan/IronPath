@@ -55,7 +55,7 @@ test('a workout can be logged with the network switched off', async ({ page, con
   await context.setOffline(false);
 });
 
-test('exercise reference photos are available offline', async ({ page, context }) => {
+test('exercise pictures are available offline', async ({ page, context }) => {
   await page.goto('/');
   await waitForServiceWorker(page);
 
@@ -64,8 +64,8 @@ test('exercise reference photos are available offline', async ({ page, context }
   // These are precached at install precisely so they survive this.
   const results = await page.evaluate(async () => {
     const urls = [
-      '/exercise-images/seated-row.jpg',
-      '/exercise-images/pec-fly.jpg',
+      '/exercise-loops/seated-row-light.mp4',
+      '/exercise-loops/pec-fly-dark.webp',
       '/exercise-images/placeholder.svg',
     ];
     return Promise.all(

@@ -37,6 +37,8 @@ test('the app boots and works under its own Content-Security-Policy', async ({ p
   });
 
   await page.addInitScript(() => localStorage.setItem('ironpath_tour_seen', '1'));
+  // The workout changes by the day, and this day's opens on a loop.
+  await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
   await page.goto('/');
 
   await expect(page.getByRole('button', { name: "Start Today's Workout" })).toBeVisible();
@@ -48,6 +50,15 @@ test('the app boots and works under its own Content-Security-Policy', async ({ p
 
   const saved = await page.evaluate(() => (localStorage.getItem('ironpath_workouts') ?? '').length > 2);
   expect(saved, 'nothing was saved under the CSP').toBe(true);
+
+  // An exercise loop plays from a `blob:` URL. Blocked, it would show its
+  // still and look fine, so ask the video whether it is moving.
+  await page.getByRole('button', { name: /^Show how to do / }).first().click();
+  const loop = page.getByRole('dialog').locator('video');
+  await expect
+    .poll(() => loop.evaluate((v: HTMLVideoElement) => v.currentTime), 'the loop was blocked')
+    .toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Close' }).click();
 
   // Export a backup. The other place this app builds a `blob:` URL, and the
   // one a CSP is most likely to break without any visible error.

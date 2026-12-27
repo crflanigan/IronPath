@@ -66,7 +66,7 @@ That's a deliberate design choice, not a missing feature. It means the app works
 - **Notes on each exercise**, like a seat height or a grip, which are there again next time.
 - **Finished exercises fold to one line**, so the one you're on stays close at hand. A set ticked by mistake can be unticked.
 - **A workout clock**, and the screen stays on while you train.
-- **Reference photos** for the exercises that have them.
+- **See how it's done.** Tap the ? beside any built-in exercise and a figure does it, with the working muscles picked out.
 - **An optional rest timer**, off unless you turn it on. In a superset it waits for the end of each round.
 - **Autosave** every couple of seconds, plus an explicit save.
 
@@ -76,7 +76,7 @@ That's a deliberate design choice, not a missing feature. It means the app works
 - **Personal bests** come from sets you actually logged, show the date you set them, and can be reset.
 
 ### 💾 Your data
-- **Works offline.** The app shell, its assets and every exercise photo are cached, so a dead signal in a basement gym changes nothing.
+- **Works offline.** The app shell, its assets and every exercise picture are cached, so a dead signal in a basement gym changes nothing.
 - **Backup and restore.** One JSON file holds every workout, template, exercise, note, history entry and setting. Restoring replaces the lot, after telling you what's in the file.
 - **CSV export** for spreadsheets, separately, from the History page.
 
@@ -86,7 +86,7 @@ That's a deliberate design choice, not a missing feature. It means the app works
 
 ```
 client/          React + TypeScript app — this is the whole product
-  public/        PWA manifest, service worker, exercise photos
+  public/        PWA manifest, service worker, exercise pictures
   src/lib/       storage, workout data, supersets, streaks, image manifest
   src/pages/     calendar, workout, history
 shared/          zod schemas and the types inferred from them
@@ -146,7 +146,6 @@ The screenshots come from `scripts/screenshots/readme.spec.ts`: three months of 
 
 ## 🔄 Roadmap
 
-* Pictures for the core exercises
 * Editing custom exercises after they're created (currently add and remove)
 * Code-splitting the client bundle
 * React 19, once nested dialogs stop closing the one beneath them ([#191](https://github.com/crflanigan/IronPath/issues/191))
@@ -163,6 +162,8 @@ PRs welcome. Please open an issue before large changes. CI must be green.
 
 [AGPLv3](LICENSE). Use it, fork it, run it — but if you host a modified version
 for other people, publish your changes.
+
+The exercise animations are rendered from [TalktoFit 3D Exercises](https://github.com/cihataykas/talktofit-3d-exercises), with machines from [gym3d](https://github.com/devteamdrew/gym3d). They keep [their own licenses](client/public/third-party-notices.txt). `scripts/exercise-loops/render.mjs` draws them, including twelve movements written for IronPath in `moves.py`.
 
 ---
 

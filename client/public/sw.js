@@ -4,14 +4,14 @@
  * Two rules drive everything here:
  *
  * 1. The app must work with no signal. Someone in a basement gym needs the
- *    shell, the logging UI, and the exercise reference photos to be there.
+ *    shell, the logging UI, and the exercise pictures to be there.
  * 2. A deployed update must actually reach people, without ever interrupting
  *    a workout in progress.
  *
  * Those pull in opposite directions, so the strategy splits by request type:
  * opening the app is answered from the cache at once and checked against the
  * network in the background, so a deploy lands on the next start; everything
- * else is served cache-first (hashed bundles and photos never change in place,
+ * else is served cache-first (hashed bundles and pictures never change in place,
  * so the cache is both correct and faster).
  *
  * Deliberately absent: `skipWaiting()` during install, and any automatic
@@ -50,54 +50,73 @@ const CORE_ASSETS = [
   '/icon-512x512.png',
 ];
 
-// Exercise reference photos. Precached because the moment you need one is
-// standing in front of a machine you don't recognise, with no signal. Cached
-// individually and tolerantly below: one missing photo must not cost you the
-// entire offline app.
+// Exercise pictures. Precached because the moment you need one is standing in
+// front of a machine you don't recognise, with no signal. Cached individually
+// and tolerantly below: one missing picture must not cost you the entire
+// offline app.
 //
-// Kept in step with the directory by a unit test, so adding a photo without
-// listing it here fails CI rather than silently shipping it un-precached.
-const EXERCISE_IMAGES = [
-  '/exercise-images/1-arm-curl-with-twist.jpg',
-  '/exercise-images/45-degree-leg-press.jpg',
-  '/exercise-images/abductor.jpg',
-  '/exercise-images/adductor.jpg',
-  '/exercise-images/adjustable-cable-crossover.jpg',
-  '/exercise-images/bar-curl.jpg',
-  '/exercise-images/bent-over-rear-deltoid.jpg',
-  '/exercise-images/body-squat.jpg',
-  '/exercise-images/cable-front-deltoid-raise.jpg',
-  '/exercise-images/close-grip-pulldown.jpg',
-  '/exercise-images/glute-machine.jpg',
-  '/exercise-images/high-pulley-kick-back.jpg',
-  '/exercise-images/kick-back.jpg',
-  '/exercise-images/lateral-raise-machine.jpg',
-  '/exercise-images/lateral-raise.jpg',
-  '/exercise-images/low-pulley-1-arm-curl.jpg',
-  '/exercise-images/low-pulley-straight-bar-curl.jpg',
-  '/exercise-images/pec-fly.jpg',
-  '/exercise-images/placeholder.svg',
-  '/exercise-images/preacher-curl.jpg',
-  '/exercise-images/push-up.jpg',
-  '/exercise-images/seated-back-extension.jpg',
-  '/exercise-images/seated-chest-press.jpg',
-  '/exercise-images/seated-dip.jpg',
-  '/exercise-images/seated-lateral-raise.jpg',
-  '/exercise-images/seated-leg-curl.jpg',
-  '/exercise-images/seated-leg-extension.jpg',
-  '/exercise-images/seated-leg-press.jpg',
-  '/exercise-images/seated-row.jpg',
-  '/exercise-images/seated-shoulder-press.jpg',
-  '/exercise-images/seated-shrug.jpg',
-  '/exercise-images/standing-1-leg-calf-raise.jpg',
-  '/exercise-images/standing-barbell-shrug.jpg',
-  '/exercise-images/standing-calf-raise.jpg',
-  '/exercise-images/standing-shrug.jpg',
-  '/exercise-images/standing-wrist-curl-with-extension.jpg',
-  '/exercise-images/straight-bar-pushdown.jpg',
-  '/exercise-images/v-bar-pushdown.jpg',
-  '/exercise-images/wide-grip-pulldown.jpg',
-];
+// Kept in step with the directories by a unit test, so adding a picture
+// without listing it here fails CI rather than silently shipping it
+// un-precached.
+// Each loop is a video and a still, in light and in dark.
+const EXERCISE_LOOPS = [
+  '1-arm-curl-with-twist',
+  '45-degree-leg-press',
+  'abductor',
+  'adductor',
+  'adjustable-cable-crossover',
+  'bar-curl',
+  'bent-over-rear-deltoid',
+  'body-squat',
+  'cable-front-deltoid-raise',
+  'close-grip-pulldown',
+  'cross-leg-crunch',
+  'crunch',
+  'glute-machine',
+  'high-pulley-kick-back',
+  'jack-knife',
+  'kick-back',
+  'knee-raise',
+  'lateral-raise',
+  'lateral-raise-machine',
+  'legs-up-vertical-crunch',
+  'low-pulley-1-arm-curl',
+  'low-pulley-straight-bar-curl',
+  'pec-fly',
+  'preacher-curl',
+  'push-up',
+  'reverse-crunch',
+  'seated-back-extension',
+  'seated-calf-raise',
+  'seated-chest-press',
+  'seated-dip',
+  'seated-lateral-raise',
+  'seated-leg-curl',
+  'seated-leg-extension',
+  'seated-leg-press',
+  'seated-row',
+  'seated-shoulder-press',
+  'seated-shrug',
+  'side-oblique-crunch',
+  'side-oblique-knee-raise',
+  'side-oblique-leg-raise',
+  'standing-1-leg-calf-raise',
+  'standing-barbell-shrug',
+  'standing-calf-raise',
+  'standing-shrug',
+  'standing-wrist-curl-with-extension',
+  'straight-bar-pushdown',
+  'straight-leg-thrust',
+  'v-bar-pushdown',
+  'wide-grip-pulldown',
+].flatMap(name =>
+  ['light', 'dark'].flatMap(theme => [
+    `/exercise-loops/${name}-${theme}.webp`,
+    `/exercise-loops/${name}-${theme}.mp4`,
+  ])
+);
+
+const PICTURES = ['/exercise-images/placeholder.svg'].concat(EXERCISE_LOOPS);
 
 /**
  * Cache the content-hashed bundles this build actually references.
@@ -131,7 +150,7 @@ self.addEventListener('install', event => {
       await cache.addAll(CORE_ASSETS);
       await precacheBuildAssets(cache);
       // allSettled, not all: a single 404 here must not fail the install.
-      await Promise.allSettled(EXERCISE_IMAGES.map(url => cache.add(url)));
+      await Promise.allSettled(PICTURES.map(url => cache.add(url)));
     })()
   );
   // No skipWaiting — see the note at the top of this file.
@@ -144,10 +163,25 @@ self.addEventListener('activate', event => {
       await Promise.all(
         names.filter(name => name !== CACHE_NAME).map(name => caches.delete(name))
       );
+      await dropOldPictures();
       await self.clients.claim();
     })()
   );
 });
+
+/**
+ * Pictures this version no longer has would otherwise stay on the phone for
+ * good: the cache keeps its name from one version to the next.
+ */
+async function dropOldPictures() {
+  const cache = await caches.open(CACHE_NAME);
+  for (const request of await cache.keys()) {
+    const path = new URL(request.url).pathname;
+    if (/^\/exercise-(images|loops)\//.test(path) && !PICTURES.includes(path)) {
+      await cache.delete(request);
+    }
+  }
+}
 
 /**
  * Let a page promote a waiting worker.
@@ -257,7 +291,7 @@ async function keepAsShell(cache, response) {
   }
 }
 
-/** Everything else: hashed bundles, icons and photos never change in place. */
+/** Everything else: hashed bundles, icons and pictures never change in place. */
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request, MATCH_OPTIONS);

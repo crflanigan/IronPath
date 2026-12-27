@@ -319,7 +319,7 @@ export function ExerciseForm({ exercise, onUpdate, isActive = false, personalBes
                 className="relative text-gray-500 hover:text-primary before:absolute before:left-1/2 before:top-1/2 before:h-11 before:w-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']"
               >
                 <HelpCircle className="h-5 w-5" />
-                <span className="sr-only">{`Show reference photo for ${localExercise.machine}`}</span>
+                <span className="sr-only">{`Show how to do ${localExercise.machine}`}</span>
               </button>
             )}
             {localExercise.completed && (

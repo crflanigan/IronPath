@@ -631,7 +631,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                         type="button"
                         onClick={() => setPreview(absExercise.name)}
                         aria-label={`Show how to do ${absExercise.name}`}
-                        className={`flex min-w-0 items-center gap-1.5 text-left text-sm font-medium transition-colors ${absExercise.completed ? 'text-gray-400 line-through decoration-gray-300 dark:text-gray-500 dark:decoration-gray-600' : 'text-gray-800 dark:text-gray-200'}`}
+                        className={`flex min-h-11 min-w-11 items-center gap-1.5 text-left text-sm font-medium transition-colors ${absExercise.completed ? 'text-gray-400 line-through decoration-gray-300 dark:text-gray-500 dark:decoration-gray-600' : 'text-gray-800 dark:text-gray-200'}`}
                       >
                         <span className="min-w-0">{absExercise.name}</span>
                         <HelpCircle className="h-3.5 w-3.5 shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
