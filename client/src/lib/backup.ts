@@ -5,15 +5,21 @@ export function backupFilename(now: Date = new Date()): string {
   return `ironpath-backup-${formatLocalDate(now)}.json`;
 }
 
-/** Trigger a download of `data` as formatted JSON. */
-export function downloadJson(filename: string, data: unknown): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+/** Trigger a download of a file made here. */
+export function downloadFile(filename: string, content: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
-  URL.revokeObjectURL(url);
+  // Not straight away: Safari starts reading the file after click() returns,
+  // and a URL revoked by then fails the download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Trigger a download of `data` as formatted JSON. */
+export function downloadJson(filename: string, data: unknown): void {
+  downloadFile(filename, JSON.stringify(data, null, 2), 'application/json');
 }
 
 /**

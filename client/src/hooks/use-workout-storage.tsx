@@ -5,7 +5,8 @@ import { localWorkoutStorage, CustomWorkoutTemplate } from '@/lib/storage';
 import { workoutLogged } from '@/lib/workout-summary';
 import { workoutTemplates } from '@/lib/workout-data';
 import { formatLocalDate } from '@/lib/utils';
-import { backupFilename, downloadJson } from '@/lib/backup';
+import { backupFilename, downloadFile, downloadJson } from '@/lib/backup';
+import { toCsv } from '@/lib/csv';
 
 const STORAGE_VERSION = "1.1.0";
 const VERSION_KEY = "ironpath_version";
@@ -175,18 +176,14 @@ export function useWorkoutStorage() {
 
   const exportCSV = async () => {
     const { workouts } = await localWorkoutStorage.exportData();
-    const header = ["id", "date", "type", "completed", "duration"];
-    const rows = workouts.map((w) =>
-      [w.id, w.date, w.type, w.completed, w.duration ?? ""].join(","),
+    downloadFile(
+      `ironpath-data-${formatLocalDate(new Date())}.csv`,
+      toCsv([
+        ['id', 'date', 'type', 'completed', 'duration'],
+        ...workouts.map(w => [w.id, w.date, w.type, w.completed, w.duration]),
+      ]),
+      'text/csv',
     );
-    const csv = [header.join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ironpath-data-${formatLocalDate(new Date())}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const deleteWorkout = async (id: number) => {

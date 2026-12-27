@@ -31,10 +31,10 @@
   "dir": "ltr",
   "shortcuts": [
     {
-      "name": "Start Today's Workout",
-      "short_name": "Start Workout",
-      "description": "Jump directly to today's workout",
-      "url": "/workout",
+      "name": "Today's Workout",
+      "short_name": "Today",
+      "description": "Open the calendar on today's workout",
+      "url": "/",
       "icons": [
         {
           "src": "/icon-192x192.png",
