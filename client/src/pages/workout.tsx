@@ -622,26 +622,30 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                 */}
               <div className="space-y-5">
                 {workout.abs.map((absExercise, index) => (
-                  <div key={index} className="flex items-center justify-between">
+                  <div key={index} className="flex items-center gap-2.5">
                     {/* The name is the way in to its picture, as it is in the
                         builder. A separate "?" button would be one more small
-                        target in the column people already mis-tap. */}
+                        target in the column people already mis-tap.
+
+                        The "?" keeps to a column of its own. Straight after the
+                        name it landed somewhere different on every row, and
+                        against the box when a name took two lines. */}
                     {hasExerciseImage(absExercise.name, customImageSlug(absExercise.name)) ? (
                       <button
                         type="button"
                         onClick={() => setPreview(absExercise.name)}
                         aria-label={`Show how to do ${absExercise.name}`}
-                        className={`flex min-h-11 min-w-11 items-center gap-1.5 text-left text-sm font-medium transition-colors ${absExercise.completed ? 'text-gray-400 line-through decoration-gray-300 dark:text-gray-500 dark:decoration-gray-600' : 'text-gray-800 dark:text-gray-200'}`}
+                        className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium leading-snug transition-colors ${absExercise.completed ? 'text-gray-400 line-through decoration-gray-300 dark:text-gray-500 dark:decoration-gray-600' : 'text-gray-800 dark:text-gray-200'}`}
                       >
-                        <span className="min-w-0">{absExercise.name}</span>
-                        <HelpCircle className="h-3.5 w-3.5 shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{absExercise.name}</span>
+                        <HelpCircle className="h-[18px] w-[18px] shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
                       </button>
                     ) : (
-                      <span className={`text-sm font-medium transition-colors ${absExercise.completed ? 'text-gray-400 line-through decoration-gray-300 dark:text-gray-500 dark:decoration-gray-600' : 'text-gray-800 dark:text-gray-200'}`}>
+                      <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] text-sm font-medium leading-snug transition-colors ${absExercise.completed ? 'text-gray-400 line-through decoration-gray-300 dark:text-gray-500 dark:decoration-gray-600' : 'text-gray-800 dark:text-gray-200'}`}>
                         {absExercise.name}
                       </span>
                     )}
-                    <div className="flex items-center space-x-2">
+                    <div className="flex shrink-0 items-center space-x-2">
                       {absExercise.reps !== undefined ? (
                         <>
                           <Input
@@ -667,7 +671,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                             className="h-11 w-16 text-sm"
                             placeholder="reps"
                           />
-                          <span className="text-xs text-gray-500 dark:text-gray-400">reps</span>
+                          <span className="hidden w-7 text-xs text-gray-500 min-[360px]:block dark:text-gray-400">reps</span>
                         </>
                       ) : (
                         <>
@@ -679,7 +683,7 @@ export function WorkoutPage({ workout: initialWorkout, onNavigateBack }: Workout
                             className="h-11 w-16 text-sm"
                             placeholder="time"
                           />
-                          <span className="text-xs text-gray-500 dark:text-gray-400">time</span>
+                          <span className="hidden w-7 text-xs text-gray-500 min-[360px]:block dark:text-gray-400">time</span>
     </>
                       )}
                       <Button
